@@ -1,0 +1,6 @@
+<module name="m">
+  <fn name="main">
+    <var name="x"><int>1</int></var>
+    <set name="x"><bool>true</bool></set>
+  </fn>
+</module>

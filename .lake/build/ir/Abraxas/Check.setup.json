@@ -1,0 +1,13 @@
+{"plugins": [],
+ "package": "abraxas",
+ "options": {},
+ "name": "Abraxas.Check",
+ "isModule": false,
+ "importArts":
+ {"Abraxas.Parse":
+  [["/home/build-01/abraxas/.lake/build/lib/lean/Abraxas/Parse.olean"]],
+  "Abraxas.Diagnostics":
+  [["/home/build-01/abraxas/.lake/build/lib/lean/Abraxas/Diagnostics.olean"]],
+  "Abraxas.AST":
+  [["/home/build-01/abraxas/.lake/build/lib/lean/Abraxas/AST.olean"]]},
+ "dynlibs": []}

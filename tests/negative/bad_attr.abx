@@ -1,0 +1,5 @@
+<module name="m">
+  <fn nam="main">
+    <var name="x"><int>1</int></var>
+  </fn>
+</module>

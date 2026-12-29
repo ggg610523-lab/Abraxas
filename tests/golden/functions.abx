@@ -1,0 +1,60 @@
+# Functions: typed parameters, return types, recursion, pub visibility, calls
+"""
+param types are explicit on parameters only; locals autodetect from expressions
+"""
+<module name="functions">
+  <fn name="factorial" pub="true">
+    <param name="n" type="i32"/>
+    <ret type="i32"/>
+    <if>
+      <le><var name="n"/><int>1</int></le>
+      <return><int>1</int></return>
+    </if>
+    <return>
+      <mul><var name="n"/><call name="factorial"><sub><var name="n"/><int>1</int></sub></call></mul>
+    </return>
+  </fn>
+
+  <fn name="fib">
+    <param name="n" type="i32"/>
+    <ret type="i32"/>
+    <if>
+      <lt><var name="n"/><int>2</int></lt>
+      <return><var name="n"/></return>
+    </if>
+    <return>
+      <add>
+        <call name="fib"><sub><var name="n"/><int>1</int></sub></call>
+        <call name="fib"><sub><var name="n"/><int>2</int></sub></call>
+      </add>
+    </return>
+  </fn>
+
+  <fn name="accumulate">
+    <param name="acc" type="i32"/>
+    <param name="limit" type="i32"/>
+    <ret type="i32"/>
+    <while>
+      <lt><var name="acc"/><var name="limit"/></lt>
+      <set name="acc"><add><var name="acc"/><int>3</int></add></set>
+    </while>
+    <return><var name="acc"/></return>
+  </fn>
+
+  <fn name="log_line">
+    <param name="v" type="i32"/>
+    <print><var name="v"/></print>
+    <return/>
+  </fn>
+
+  <fn name="main">
+    <var name="a"><call name="factorial"><int>6</int></call></var>
+    <var name="b"><call name="fib"><int>10</int></call></var>
+    <print><add><var name="a"/><var name="b"/></add></print>
+    <call name="log_line"><var name="b"/></call>
+    <print><call name="accumulate"><int>0</int><int>10</int></call></print>
+    <var name="k"><int>7</int></var>
+    <set name="k"><mod><var name="k"/><int>3</int></mod></set>
+    <print><var name="k"/></print>
+  </fn>
+</module>

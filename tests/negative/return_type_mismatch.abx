@@ -1,0 +1,9 @@
+<module name="m">
+  <fn name="f">
+    <ret type="i32"/>
+    <return><bool>true</bool></return>
+  </fn>
+  <fn name="main">
+    <print><call name="f"/></print>
+  </fn>
+</module>

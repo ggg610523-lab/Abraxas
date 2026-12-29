@@ -1,0 +1,6 @@
+<module name="m">
+  <extern name="foo">
+    <param name="x" type="i32"/>
+  </extern>
+  <fn name="main"/>
+</module>

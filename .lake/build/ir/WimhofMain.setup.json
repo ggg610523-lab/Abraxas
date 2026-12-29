@@ -1,0 +1,18 @@
+{"plugins": [],
+ "package": "abraxas",
+ "options": {},
+ "name": "WimhofMain",
+ "isModule": false,
+ "importArts":
+ {"Abraxas.Parse":
+  [["/home/build-01/abraxas/.lake/build/lib/lean/Abraxas/Parse.olean"]],
+  "Abraxas.Diagnostics":
+  [["/home/build-01/abraxas/.lake/build/lib/lean/Abraxas/Diagnostics.olean"]],
+  "Abraxas.Codegen":
+  [["/home/build-01/abraxas/.lake/build/lib/lean/Abraxas/Codegen.olean"]],
+  "Abraxas.Check":
+  [["/home/build-01/abraxas/.lake/build/lib/lean/Abraxas/Check.olean"]],
+  "Abraxas.AST":
+  [["/home/build-01/abraxas/.lake/build/lib/lean/Abraxas/AST.olean"]],
+  "Abraxas": [["/home/build-01/abraxas/.lake/build/lib/lean/Abraxas.olean"]]},
+ "dynlibs": []}

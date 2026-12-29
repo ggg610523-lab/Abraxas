@@ -1,0 +1,6 @@
+<module name="m">
+  <fn name="main">    <ret type="i32"/>
+    <ret type="i32"/>
+
+  </fn>
+</module>

@@ -1,0 +1,31 @@
+{"synthetic": false,
+ "schemaVersion": "2025-09-10",
+ "outputs":
+ {"o": ["24ab4a11d3d7c2f4.olean"],
+  "m": false,
+  "i": "003f032cb858a06a.ilean",
+  "c": "8495cdf7ec7dcaa9.c"},
+ "log":
+ [{"message":
+   ".> LEAN_PATH=/home/build-01/abraxas/.lake/build/lib/lean /home/build-01/.elan/toolchains/leanprover--lean4---v4.37.1/bin/lean /home/build-01/abraxas/Abraxas/Parse.lean -o /home/build-01/abraxas/.lake/build/lib/lean/Abraxas/Parse.olean -i /home/build-01/abraxas/.lake/build/lib/lean/Abraxas/Parse.ilean -c /home/build-01/abraxas/.lake/build/ir/Abraxas/Parse.c --setup /home/build-01/abraxas/.lake/build/ir/Abraxas/Parse.setup.json --json",
+   "level": "trace"}],
+ "inputs":
+ [["deps",
+   [["abraxas/Abraxas:extraDep", "3bbcb9642bf89ff6"],
+    ["imports",
+     [["Abraxas.AST transitive imports (legacy)", "bf9ca5a532517c58"],
+      ["Abraxas.AST:importAllArts", "e17b29012b302e69"]]]]],
+  ["libs",
+   [["import dynlibs", "00000000000006bb"],
+    ["package external libraries", "00000000000006bb"],
+    ["module dynlibs", "00000000000006bb"],
+    ["module plugins", "00000000000006bb"]]],
+  ["Lean 4.37.1, commit 6be762c4573d467cf3159beda61a8e74cc269a36",
+   "485c9e081f019b16"],
+  ["/home/build-01/abraxas/Abraxas/Parse.lean", "5f3492cee3ce6181"],
+  ["options", "00000000000006bb"],
+  ["isModule: false", "feefd2a0d3a1847e"],
+  ["Module.name: Abraxas.Parse", "8848fca0fae88302"],
+  ["Package.id?: (some abraxas)", "b5740240133eb72e"],
+  ["Module.leanArgs: #[]", "00000000000006bb"]],
+ "depHash": "980cb8305aaa4d64"}

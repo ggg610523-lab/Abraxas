@@ -1,0 +1,5 @@
+<module name="m">
+  <fn name="main">
+    <if><int>1</int><print><int>1</int></print></if>
+  </fn>
+</module>

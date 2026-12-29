@@ -1,0 +1,7 @@
+<module name="m">
+  <extern name="foo" symbol="foo">
+    <ret type="i32"/>
+    <ret type="i32"/>
+  </extern>
+  <fn name="main"/>
+</module>

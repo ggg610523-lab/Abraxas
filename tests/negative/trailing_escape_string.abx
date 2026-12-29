@@ -1,0 +1,5 @@
+<module name="m">
+  <fn name="main">
+    <print><string>abc\</string></print>
+  </fn>
+</module>

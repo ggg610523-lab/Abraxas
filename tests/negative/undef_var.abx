@@ -1,0 +1,5 @@
+<module name="m">
+  <fn name="main">
+    <print><var name="z"/></print>
+  </fn>
+</module>

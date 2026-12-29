@@ -1,0 +1,6 @@
+<module name="m">
+  <extern name="foo" symbol="Bad-Symbol">
+    <ret type="i32"/>
+  </extern>
+  <fn name="main"/>
+</module>

@@ -1,0 +1,29 @@
+{"synthetic": false,
+ "schemaVersion": "2025-09-10",
+ "outputs":
+ {"o": ["0e47de01aaf8dea8.olean"],
+  "m": false,
+  "i": "80ef8a4cfb264d55.ilean",
+  "c": "09704b99ba1098ba.c"},
+ "log":
+ [{"message":
+   ".> LEAN_PATH=/home/build-01/abraxas/.lake/build/lib/lean /home/build-01/.elan/toolchains/leanprover--lean4---v4.37.1/bin/lean /home/build-01/abraxas/Abraxas/Diagnostics.lean -o /home/build-01/abraxas/.lake/build/lib/lean/Abraxas/Diagnostics.olean -i /home/build-01/abraxas/.lake/build/lib/lean/Abraxas/Diagnostics.ilean -c /home/build-01/abraxas/.lake/build/ir/Abraxas/Diagnostics.c --setup /home/build-01/abraxas/.lake/build/ir/Abraxas/Diagnostics.setup.json --json",
+   "level": "trace"}],
+ "inputs":
+ [["deps",
+   [["abraxas/Abraxas:extraDep", "3bbcb9642bf89ff6"],
+    ["imports", "00000000000006bb"]]],
+  ["libs",
+   [["import dynlibs", "00000000000006bb"],
+    ["package external libraries", "00000000000006bb"],
+    ["module dynlibs", "00000000000006bb"],
+    ["module plugins", "00000000000006bb"]]],
+  ["Lean 4.37.1, commit 6be762c4573d467cf3159beda61a8e74cc269a36",
+   "485c9e081f019b16"],
+  ["/home/build-01/abraxas/Abraxas/Diagnostics.lean", "88049512a8a14101"],
+  ["options", "00000000000006bb"],
+  ["isModule: false", "feefd2a0d3a1847e"],
+  ["Module.name: Abraxas.Diagnostics", "3cee078d8ed1b91d"],
+  ["Package.id?: (some abraxas)", "b5740240133eb72e"],
+  ["Module.leanArgs: #[]", "00000000000006bb"]],
+ "depHash": "f893a44a6283a3a8"}

@@ -1,0 +1,11 @@
+<module name="m">
+  <fn name="add2">
+    <param name="a" type="i32"/>
+    <param name="b" type="i32"/>
+    <ret type="i32"/>
+    <return><add><var name="a"/><var name="b"/></add></return>
+  </fn>
+  <fn name="main">
+    <print><call name="add2"><int>1</int></call></print>
+  </fn>
+</module>

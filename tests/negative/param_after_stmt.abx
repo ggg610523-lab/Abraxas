@@ -1,0 +1,6 @@
+<module name="m">
+  <fn name="main">
+    <print><int>1</int></print>
+    <param name="a" type="i32"/>
+  </fn>
+</module>

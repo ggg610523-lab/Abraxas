@@ -1,0 +1,11 @@
+{"plugins": [],
+ "package": "abraxas",
+ "options": {},
+ "name": "Abraxas.Codegen",
+ "isModule": false,
+ "importArts":
+ {"Abraxas.Diagnostics":
+  [["/home/build-01/abraxas/.lake/build/lib/lean/Abraxas/Diagnostics.olean"]],
+  "Abraxas.AST":
+  [["/home/build-01/abraxas/.lake/build/lib/lean/Abraxas/AST.olean"]]},
+ "dynlibs": []}

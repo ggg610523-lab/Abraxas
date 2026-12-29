@@ -1,0 +1,17 @@
+{"synthetic": false,
+ "schemaVersion": "2025-09-10",
+ "outputs": "133c3aa6fb3b3ac8.o",
+ "log":
+ [{"message":
+   ".> /home/build-01/.elan/toolchains/leanprover--lean4---v4.37.1/bin/clang -c -o /home/build-01/abraxas/.lake/build/ir/Abraxas.c.o.export /home/build-01/abraxas/.lake/build/ir/Abraxas.c -I /home/build-01/.elan/toolchains/leanprover--lean4---v4.37.1/include -fstack-clash-protection -ffp-contract=off -fdata-sections -ffunction-sections -fPIC -fvisibility=hidden -Wno-unused-command-line-argument --sysroot /home/build-01/.elan/toolchains/leanprover--lean4---v4.37.1 -nostdinc -isystem /home/build-01/.elan/toolchains/leanprover--lean4---v4.37.1/include/clang -O3 -DNDEBUG -DLEAN_EXPORTING",
+   "level": "trace"}],
+ "inputs":
+ [["Abraxas:c",
+   [["/home/build-01/abraxas/.lake/build/ir/Abraxas.c", "60957c178ba0684a"],
+    ["Lean 4.37.1, commit 6be762c4573d467cf3159beda61a8e74cc269a36",
+     "485c9e081f019b16"]]],
+  ["Lean 4.37.1, commit 6be762c4573d467cf3159beda61a8e74cc269a36",
+   "485c9e081f019b16"],
+  ["traceArgs: #[-O3, -DNDEBUG, -DLEAN_EXPORTING]", "c1efb66122fb2b9a"],
+  ["x86_64-unknown-linux-gnu", "53a0e8937c307c28"]],
+ "depHash": "558933cc3e2996a6"}

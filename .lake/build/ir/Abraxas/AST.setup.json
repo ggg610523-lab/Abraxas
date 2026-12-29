@@ -1,0 +1,9 @@
+{"plugins": [],
+ "package": "abraxas",
+ "options": {},
+ "name": "Abraxas.AST",
+ "isModule": false,
+ "importArts":
+ {"Abraxas.Diagnostics":
+  [["/home/build-01/abraxas/.lake/build/lib/lean/Abraxas/Diagnostics.olean"]]},
+ "dynlibs": []}

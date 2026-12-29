@@ -1,0 +1,41 @@
+# Strings: escapes, string params/returns, equality, ownership-safe reuse
+<module name="strings">
+  <fn name="shout">
+    <param name="s" type="string"/>
+    <ret type="string"/>
+    <var name="copy"><var name="s"/></var>
+    <set name="s"><string>changed</string></set>
+    <print><var name="s"/></print>
+    <return><var name="copy"/></return>
+  </fn>
+
+  <fn name="pick">
+    <param name="flag" type="bool"/>
+    <ret type="string"/>
+    <if>
+      <var name="flag"/>
+      <return><string>yes</string></return>
+      <else>
+        <return><string>no</string></return>
+      </else>
+    </if>
+  </fn>
+
+  <fn name="main">
+    <var name="greeting"><string>hello\nworld\t"quoted"\\slash</string></var>
+    <var name="returned"><call name="shout"><var name="greeting"/></call></var>
+    <print><var name="greeting"/></print>
+    <print><var name="returned"/></print>
+    <if>
+      <eq><var name="greeting"/><var name="returned"/></eq>
+      <print><string>same</string></print>
+      <else>
+        <print><string>different</string></print>
+      </else>
+    </if>
+    <var name="cr"><string>a\rb</string></var>
+    <print><ne><var name="cr"/><string>ab</string></ne></print>
+    <print><call name="pick"><bool>true</bool></call></print>
+    <print><call name="pick"><bool>false</bool></call></print>
+  </fn>
+</module>

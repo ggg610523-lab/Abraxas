@@ -1,0 +1,31 @@
+{"synthetic": false,
+ "schemaVersion": "2025-09-10",
+ "outputs":
+ {"o": ["25bf583a51c114c0.olean"],
+  "m": false,
+  "i": "7b2bbfad601974e5.ilean",
+  "c": "a2de34f670338fb4.c"},
+ "log":
+ [{"message":
+   ".> LEAN_PATH=/home/build-01/abraxas/.lake/build/lib/lean /home/build-01/.elan/toolchains/leanprover--lean4---v4.37.1/bin/lean /home/build-01/abraxas/Abraxas/Codegen.lean -o /home/build-01/abraxas/.lake/build/lib/lean/Abraxas/Codegen.olean -i /home/build-01/abraxas/.lake/build/lib/lean/Abraxas/Codegen.ilean -c /home/build-01/abraxas/.lake/build/ir/Abraxas/Codegen.c --setup /home/build-01/abraxas/.lake/build/ir/Abraxas/Codegen.setup.json --json",
+   "level": "trace"}],
+ "inputs":
+ [["deps",
+   [["abraxas/Abraxas:extraDep", "3bbcb9642bf89ff6"],
+    ["imports",
+     [["Abraxas.AST transitive imports (legacy)", "bf9ca5a532517c58"],
+      ["Abraxas.AST:importAllArts", "e17b29012b302e69"]]]]],
+  ["libs",
+   [["import dynlibs", "00000000000006bb"],
+    ["package external libraries", "00000000000006bb"],
+    ["module dynlibs", "00000000000006bb"],
+    ["module plugins", "00000000000006bb"]]],
+  ["Lean 4.37.1, commit 6be762c4573d467cf3159beda61a8e74cc269a36",
+   "485c9e081f019b16"],
+  ["/home/build-01/abraxas/Abraxas/Codegen.lean", "896a8a0351a4908e"],
+  ["options", "00000000000006bb"],
+  ["isModule: false", "feefd2a0d3a1847e"],
+  ["Module.name: Abraxas.Codegen", "a580cfff9e9fecc6"],
+  ["Package.id?: (some abraxas)", "b5740240133eb72e"],
+  ["Module.leanArgs: #[]", "00000000000006bb"]],
+ "depHash": "d6a15084d359ad40"}

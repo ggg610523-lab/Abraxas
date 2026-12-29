@@ -1,0 +1,11 @@
+<module name ="test">
+<fn name="main">
+<var name ="x" >
+<int>
+999
+</int>
+</var>
+
+<print><var name = "x"/></print>
+</fn>
+</module>

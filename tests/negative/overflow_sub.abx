@@ -1,0 +1,5 @@
+<module name="m">
+  <fn name="main">
+    <print><sub><int>-2147483648</int><int>1</int></sub></print>
+  </fn>
+</module>

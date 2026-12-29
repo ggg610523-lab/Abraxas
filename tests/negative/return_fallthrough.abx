@@ -1,0 +1,13 @@
+<module name="m">
+  <fn name="f">
+    <param name="b" type="bool"/>
+    <ret type="i32"/>
+    <if>
+      <var name="b"/>
+      <return><int>1</int></return>
+    </if>
+  </fn>
+  <fn name="main">
+    <print><call name="f"><bool>true</bool></call></print>
+  </fn>
+</module>

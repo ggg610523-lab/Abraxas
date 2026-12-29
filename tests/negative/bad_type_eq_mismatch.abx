@@ -1,0 +1,5 @@
+<module name="m">
+  <fn name="main">
+    <print><eq><int>1</int><bool>true</bool></eq></print>
+  </fn>
+</module>

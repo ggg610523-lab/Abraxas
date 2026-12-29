@@ -1,0 +1,5 @@
+<module name="m">
+  <fn name="main">
+    <param name="fn" type="i32"/>
+  </fn>
+</module>

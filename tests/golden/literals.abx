@@ -1,0 +1,15 @@
+# all three declared literal forms and type autodetection
+"""
+var copies its type from the bound expression
+"""
+<module name="literals">
+  <fn name="main">
+    <var name="x"><int>-7</int></var>
+    <var name="f"><float>3.14</float></var>
+    <var name="s"><string>hello # not a comment</string></var>
+    <var name="copy"><var name="x"/></var>
+    <print><var name="copy"/></print>
+    <print><var name="f"/></print>
+    <print><var name="s"/></print>
+  </fn>
+</module>

@@ -1,0 +1,7 @@
+<module name="m">
+  <fn name="f">
+    <ret type="integer"/>
+  </fn>
+  <fn name="main">
+  </fn>
+</module>

@@ -1,0 +1,5 @@
+<module name="m">
+  <fn name="main">
+    <while><bool>true</bool><continue foo="1"/></while>
+  </fn>
+</module>

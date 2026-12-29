@@ -1,0 +1,9 @@
+<module name="m">
+  <extern name="c_cos" symbol="cos">
+    <param name="x" type="f64"/>
+    <ret type="f64"/>
+  </extern>
+  <fn name="main">
+    <print><call name="c_cos"><float>1.0</float><float>2.0</float></call></print>
+  </fn>
+</module>

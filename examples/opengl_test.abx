@@ -1,238 +1,154 @@
-# OpenGL test application written in Abraxas.
-#
-# Build & run (live window on your desktop):
-#   wimhof examples/opengl_test.abx examples/opengl/gl_bridge.c \
-#     -o build/opengl_test -I/usr/include/SDL2 -lSDL2 -lGL -lm
-#   ./build/opengl_test
-#
-# Headless / automated verification (no window opens on your desktop):
-#   ABX_GL_HEADLESS=1 ABX_GL_SHOT=/tmp/frame.ppm ./build/opengl_test
-#
-# Environment knobs:
-#   ABX_GL_HEADLESS=1   use SDL offscreen video driver (hardware OpenGL, hidden)
-#   ABX_GL_FRAMES=N     override frame count
-#   ABX_GL_SHOT=PATH    write a binary PPM screenshot of frame (max_frames / 2)
+// OpenGL test application written in Abraxas 
+//
+// Build & run (live window on your desktop):
+//   wimhof examples/opengl_test.abx examples/opengl/gl_bridge.c \
+//     -o build/opengl_test -I/usr/include/SDL2 -lSDL2 -lGL -lm
+//   ./build/opengl_test
+//
+// Headless / automated verification (no window opens on your desktop):
+//   ABX_GL_HEADLESS=1 ABX_GL_SHOT=/tmp/frame.ppm ./build/opengl_test
+//
+// Environment knobs:
+//   ABX_GL_HEADLESS=1   use SDL offscreen video driver (hardware OpenGL, hidden)
+//   ABX_GL_FRAMES=N     override frame count
+//   ABX_GL_SHOT=PATH    write a binary PPM screenshot of frame (max_frames / 2)
 
-<module name="opengl_test">
-  # --- Bridge externs (implemented in examples/opengl/gl_bridge.c) ---
-  <extern name="gl_init" symbol="abx_gl_init">
-    <param name="title" type="string"/>
-    <param name="width" type="i32"/>
-    <param name="height" type="i32"/>
-    <param name="visible" type="bool"/>
-    <ret type="bool"/>
-  </extern>
-  <extern name="gl_info" symbol="abx_gl_info">
-    <ret type="string"/>
-  </extern>
-  <extern name="gl_last_error" symbol="abx_gl_last_error">
-    <ret type="string"/>
-  </extern>
-  <extern name="gl_clear" symbol="abx_gl_clear">
-    <param name="r" type="f64"/>
-    <param name="g" type="f64"/>
-    <param name="b" type="f64"/>
-  </extern>
-  <extern name="gl_set_rotation" symbol="abx_gl_set_rotation">
-    <param name="rx" type="f64"/>
-    <param name="ry" type="f64"/>
-  </extern>
-  <extern name="gl_set_color" symbol="abx_gl_set_color">
-    <param name="r" type="f64"/>
-    <param name="g" type="f64"/>
-    <param name="b" type="f64"/>
-  </extern>
-  <extern name="gl_draw_cube" symbol="abx_gl_draw_cube">
-    <param name="x" type="f64"/>
-    <param name="y" type="f64"/>
-    <param name="z" type="f64"/>
-    <param name="size" type="f64"/>
-  </extern>
-  <extern name="gl_swap" symbol="abx_gl_swap"/>
-  <extern name="gl_poll_quit" symbol="abx_gl_poll_quit">
-    <ret type="bool"/>
-  </extern>
-  <extern name="gl_delay" symbol="abx_gl_delay">
-    <param name="ms" type="i32"/>
-  </extern>
-  <extern name="gl_error" symbol="abx_gl_error">
-    <ret type="i32"/>
-  </extern>
-  <extern name="gl_lit_pixels" symbol="abx_gl_lit_pixels">
-    <param name="r" type="i32"/>
-    <param name="g" type="i32"/>
-    <param name="b" type="i32"/>
-    <param name="tol" type="i32"/>
-    <ret type="i32"/>
-  </extern>
-  <extern name="gl_save_ppm" symbol="abx_gl_save_ppm">
-    <param name="path" type="string"/>
-    <ret type="bool"/>
-  </extern>
-  <extern name="gl_shutdown" symbol="abx_gl_shutdown"/>
+module opengl_test;
 
-  # --- Direct libc / libm externs (no bridge wrapper needed) ---
-  <extern name="c_getenv" symbol="getenv">
-    <param name="key" type="string"/>
-    <ret type="string"/>
-  </extern>
-  <extern name="c_atoi" symbol="atoi">
-    <param name="s" type="string"/>
-    <ret type="i32"/>
-  </extern>
-  <extern name="c_exit" symbol="exit">
-    <param name="code" type="i32"/>
-  </extern>
-  <extern name="c_sin" symbol="sin">
-    <param name="x" type="f64"/>
-    <ret type="f64"/>
-  </extern>
-  <extern name="c_cos" symbol="cos">
-    <param name="x" type="f64"/>
-    <ret type="f64"/>
-  </extern>
+// --- Bridge externs (implemented in examples/opengl/gl_bridge.c) ---
+extern function gl_init(title: string, width: i32, height: i32, visible: bool): bool from "abx_gl_init";
+extern function gl_info(): string from "abx_gl_info";
+extern function gl_last_error(): string from "abx_gl_last_error";
+extern function gl_clear(r: f64, g: f64, b: f64): void from "abx_gl_clear";
+extern function gl_set_rotation(rx: f64, ry: f64): void from "abx_gl_set_rotation";
+extern function gl_set_color(r: f64, g: f64, b: f64): void from "abx_gl_set_color";
+extern function gl_draw_cube(x: f64, y: f64, z: f64, size: f64): void from "abx_gl_draw_cube";
+extern function gl_swap(): void from "abx_gl_swap";
+extern function gl_poll_quit(): bool from "abx_gl_poll_quit";
+extern function gl_delay(ms: i32): void from "abx_gl_delay";
+extern function gl_error(): i32 from "abx_gl_error";
+extern function gl_lit_pixels(r: i32, g: i32, b: i32, tol: i32): i32 from "abx_gl_lit_pixels";
+extern function gl_save_ppm(path: string): bool from "abx_gl_save_ppm";
+extern function gl_shutdown(): void from "abx_gl_shutdown";
 
-  <fn name="pi">
-    <ret type="f64"/>
-    <return><float>3.141592653589793</float></return>
-  </fn>
+// --- Direct libc / libm externs (no bridge wrapper needed) ---
+extern function c_getenv(key: string): string from "getenv";
+extern function c_atoi(s: string): i32 from "atoi";
+extern function c_exit(code: i32): void from "exit";
+extern function c_sin(x: f64): f64 from "sin";
+extern function c_cos(x: f64): f64 from "cos";
 
-  <fn name="to_deg">
-    <param name="rad" type="f64"/>
-    <ret type="f64"/>
-    <return><div><mul><var name="rad"/><float>180.0</float></mul><call name="pi"/></div></return>
-  </fn>
+function pi(): f64 {
+  return 3.141592653589793;
+}
 
-  # Draw one orbiting moon; its 3D orbit position and spin come from .abx math.
-  <fn name="draw_moon">
-    <param name="t" type="f64"/>
-    <param name="offset" type="f64"/>
-    <param name="radius" type="f64"/>
-    <param name="y_base" type="f64"/>
-    <param name="size" type="f64"/>
-    <param name="r" type="f64"/>
-    <param name="g" type="f64"/>
-    <param name="b" type="f64"/>
-    <var name="a"><add><var name="t"/><var name="offset"/></add></var>
-    <var name="ox"><mul><call name="c_cos"><var name="a"/></call><var name="radius"/></mul></var>
-    <var name="oz"><mul><call name="c_sin"><var name="a"/></call><var name="radius"/></mul></var>
-    <var name="oy"><add><var name="y_base"/><mul><call name="c_sin"><mul><var name="a"/><float>2.0</float></mul></call><float>0.35</float></mul></add></var>
-    <call name="gl_set_rotation">
-      <call name="to_deg"><var name="a"/></call>
-      <mul><call name="to_deg"><var name="t"/></call><float>1.4</float></mul>
-    </call>
-    <call name="gl_set_color"><var name="r"/><var name="g"/><var name="b"/></call>
-    <call name="gl_draw_cube"><var name="ox"/><var name="oy"/><var name="oz"/><var name="size"/></call>
-  </fn>
+function to_deg(rad: f64): f64 {
+  return (rad * 180.0) / pi();
+}
 
-  # Compose the whole 3D scene for time t.
-  <fn name="render_scene">
-    <param name="t" type="f64"/>
-    <call name="gl_clear"><float>0.05</float><float>0.07</float><float>0.12</float></call>
+// Draw one orbiting moon; its 3D orbit position and spin come from .abx math.
+function draw_moon(t: f64, offset: f64, radius: f64, y_base: f64, size: f64, r: f64, g: f64, b: f64): void {
+  let a = t + offset;
+  let ox = c_cos(a) * radius;
+  let oz = c_sin(a) * radius;
+  let oy = y_base + (c_sin(a * 2.0) * 0.35);
+  gl_set_rotation(to_deg(a), to_deg(t) * 1.4);
+  gl_set_color(r, g, b);
+  gl_draw_cube(ox, oy, oz, size);
+}
 
-    # Central spinning planet cube with animated color.
-    <var name="cr"><add><float>0.55</float><mul><float>0.30</float><call name="c_sin"><var name="t"/></call></mul></add></var>
-    <var name="cg"><add><float>0.55</float><mul><float>0.30</float><call name="c_cos"><mul><var name="t"/><float>0.7</float></mul></call></mul></add></var>
-    <call name="gl_set_rotation">
-      <mul><call name="to_deg"><var name="t"/></call><float>0.8</float></mul>
-      <call name="to_deg"><var name="t"/></call>
-    </call>
-    <call name="gl_set_color"><var name="cr"/><var name="cg"/><float>0.92</float></call>
-    <call name="gl_draw_cube"><float>0.0</float><float>0.0</float><float>0.0</float><float>1.9</float></call>
+// Compose the whole 3D scene for time t.
+function render_scene(t: f64): void {
+  gl_clear(0.05, 0.07, 0.12);
 
-    # Four moons orbiting at staggered heights, 90 degrees apart in azimuth.
-    <var name="half_pi"><div><call name="pi"/><float>2.0</float></div></var>
-    <call name="draw_moon">
-      <var name="t"/><float>0.0</float><float>3.6</float><float>-1.15</float><float>0.85</float>
-      <float>0.95</float><float>0.35</float><float>0.25</float>
-    </call>
-    <call name="draw_moon">
-      <var name="t"/><var name="half_pi"/><float>3.6</float><float>0.35</float><float>0.85</float>
-      <float>0.25</float><float>0.85</float><float>0.40</float>
-    </call>
-    <call name="draw_moon">
-      <var name="t"/><mul><var name="half_pi"/><float>2.0</float></mul><float>3.6</float><float>1.55</float><float>0.85</float>
-      <float>0.98</float><float>0.80</float><float>0.20</float>
-    </call>
-    <call name="draw_moon">
-      <var name="t"/><mul><var name="half_pi"/><float>3.0</float></mul><float>3.6</float><float>-0.25</float><float>0.85</float>
-      <float>0.45</float><float>0.65</float><float>1.00</float>
-    </call>
-  </fn>
+  // Central spinning planet cube with animated color.
+  let cr = 0.55 + (0.30 * c_sin(t));
+  let cg = 0.55 + (0.30 * c_cos(t * 0.7));
+  gl_set_rotation(to_deg(t) * 0.8, to_deg(t));
+  gl_set_color(cr, cg, 0.92);
+  gl_draw_cube(0.0, 0.0, 0.0, 1.9);
 
-  <fn name="main">
-    <var name="headless"><eq><call name="c_getenv"><string>ABX_GL_HEADLESS</string></call><string>1</string></eq></var>
-    <var name="visible"><not><var name="headless"/></not></var>
+  // Four moons orbiting at staggered heights, 90 degrees apart in azimuth.
+  let half_pi = pi() / 2.0;
+  draw_moon(t, 0.0, 3.6, -1.15, 0.85, 0.95, 0.35, 0.25);
+  draw_moon(t, half_pi, 3.6, 0.35, 0.85, 0.25, 0.85, 0.40);
+  draw_moon(t, half_pi * 2.0, 3.6, 1.55, 0.85, 0.98, 0.80, 0.20);
+  draw_moon(t, half_pi * 3.0, 3.6, -0.25, 0.85, 0.45, 0.65, 1.00);
+}
 
-    <var name="max_frames"><int>1200</int></var>
-    <var name="delay_ms"><int>16</int></var>
-    <if><var name="headless"/>
-      <set name="max_frames"><int>120</int></set>
-      <set name="delay_ms"><int>0</int></set>
-    </if>
+function main(): void {
+  let headless = c_getenv("ABX_GL_HEADLESS") == "1";
+  let visible = !headless;
 
-    <var name="frames_env"><call name="c_getenv"><string>ABX_GL_FRAMES</string></call></var>
-    <if><ne><var name="frames_env"/><string></string></ne>
-      <set name="max_frames"><call name="c_atoi"><var name="frames_env"/></call></set>
-    </if>
-    <if><lt><var name="max_frames"/><int>1</int></lt>
-      <set name="max_frames"><int>1</int></set>
-    </if>
+  let max_frames = 1200;
+  let delay_ms = 16;
+  if (headless) {
+    max_frames = 120;
+    delay_ms = 0;
+  }
 
-    <var name="shot_path"><call name="c_getenv"><string>ABX_GL_SHOT</string></call></var>
-    <var name="shot_frame"><div><var name="max_frames"/><int>2</int></div></var>
+  let frames_env = c_getenv("ABX_GL_FRAMES");
+  if (frames_env != "") {
+    max_frames = c_atoi(frames_env);
+  }
+  if (max_frames < 1) {
+    max_frames = 1;
+  }
 
-    <if><not><call name="gl_init"><string>Abraxas OpenGL — Cube System</string><int>960</int><int>640</int><var name="visible"/></call></not>
-      <print><string>ABX_OPENGL_FAIL init:</string></print>
-      <print><call name="gl_last_error"/></print>
-      <call name="c_exit"><int>1</int></call>
-    </if>
+  let shot_path = c_getenv("ABX_GL_SHOT");
+  let shot_frame = max_frames / 2;
 
-    <print><string>=== Abraxas OpenGL Test ===</string></print>
-    <print><call name="gl_info"/></print>
+  if (!gl_init("Abraxas OpenGL — Cube System", 960, 640, visible)) {
+    print("ABX_OPENGL_FAIL init:");
+    print(gl_last_error());
+    c_exit(1);
+  }
 
-    <var name="frame"><int>0</int></var>
-    <var name="quit"><bool>false</bool></var>
-    <var name="err_count"><int>0</int></var>
-    <var name="saved_ok"><bool>true</bool></var>
-    <var name="t"><float>0.0</float></var>
+  print("=== Abraxas OpenGL Test ===");
+  print(gl_info());
 
-    <while><and><lt><var name="frame"/><var name="max_frames"/></lt><not><var name="quit"/></not></and>
-      <call name="render_scene"><var name="t"/></call>
-      <set name="t"><add><var name="t"/><float>0.03</float></add></set>
+  let frame = 0;
+  let quit = false;
+  let err_count = 0;
+  let saved_ok = true;
+  let t = 0.0;
 
-      <if><and><ne><var name="shot_path"/><string></string></ne><eq><var name="frame"/><var name="shot_frame"/></eq></and>
-        <if><not><call name="gl_save_ppm"><var name="shot_path"/></call></not>
-          <set name="saved_ok"><bool>false</bool></set>
-        </if>
-      </if>
+  while (frame < max_frames && !quit) {
+    render_scene(t);
+    t = t + 0.03;
 
-      <if><ne><call name="gl_error"/><int>0</int></ne>
-        <set name="err_count"><add><var name="err_count"/><int>1</int></add></set>
-      </if>
+    if (shot_path != "" && frame == shot_frame) {
+      if (!gl_save_ppm(shot_path)) {
+        saved_ok = false;
+      }
+    }
 
-      <call name="gl_swap"/>
-      <if><call name="gl_poll_quit"/><set name="quit"><bool>true</bool></set></if>
-      <call name="gl_delay"><var name="delay_ms"/></call>
-      <set name="frame"><add><var name="frame"/><int>1</int></add></set>
-    </while>
+    if (gl_error() != 0) {
+      err_count = err_count + 1;
+    }
 
-    # Render one final fresh frame and measure how many pixels differ from background.
-    <call name="render_scene"><float>0.75</float></call>
-    <var name="lit"><call name="gl_lit_pixels"><int>13</int><int>18</int><int>31</int><int>12</int></call></var>
-    <print><string>frames rendered:</string></print>
-    <print><var name="frame"/></print>
-    <print><string>lit pixels:</string></print>
-    <print><var name="lit"/></print>
+    gl_swap();
+    if (gl_poll_quit()) {
+      quit = true;
+    }
+    gl_delay(delay_ms);
+    frame = frame + 1;
+  }
 
-    <var name="ok"><and><and><gt><var name="lit"/><int>8000</int></gt><eq><var name="err_count"/><int>0</int></eq></and><var name="saved_ok"/></and></var>
-    <call name="gl_shutdown"/>
-    <if><var name="ok"/>
-      <print><string>ABX_OPENGL_PASS</string></print>
-    <else>
-      <print><string>ABX_OPENGL_FAIL</string></print>
-      <call name="c_exit"><int>1</int></call>
-    </else>
-    </if>
-  </fn>
-</module>
+  // Render one final fresh frame and measure how many pixels differ from background.
+  render_scene(0.75);
+  let lit = gl_lit_pixels(13, 18, 31, 12);
+  print("frames rendered:");
+  print(frame);
+  print("lit pixels:");
+  print(lit);
+
+  let ok = lit > 8000 && err_count == 0 && saved_ok;
+  gl_shutdown();
+  if (ok) {
+    print("ABX_OPENGL_PASS");
+  } else {
+    print("ABX_OPENGL_FAIL");
+    c_exit(1);
+  }
+}

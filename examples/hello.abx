@@ -1,11 +1,8 @@
-# demo
-"""
-multiline comment
-"""
-<module name="demo">
-  <fn name="main">
-    <var name="x"><int>40</int></var>
-    <var name="y"><int>2</int></var>
-    <print><var name="x"/></print>
-  </fn>
-</module>
+// demo
+module demo;
+
+function main(): void {
+  let x = 40;
+  let y = 2;
+  print(x);
+}

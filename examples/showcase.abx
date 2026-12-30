@@ -1,93 +1,70 @@
-# Abraxas v1 showcase: functions, params, returns, recursion, mutation,
-# control flow, booleans, floats, strings and escapes.
-"""
-Every <var> type is inferred from its initializer expression.
-Parameters and <ret> declare types explicitly; statements live directly in <fn>.
-"""
-<module name="showcase">
+// Abraxas v1 showcase: functions, params, returns, recursion, mutation,
+// control flow, booleans, floats, strings and escapes.
+// Every <var> type is inferred from its initializer expression.
+// Parameters and return types are declared explicitly; statements live directly in functions.
 
-  <fn name="is_prime" pub="true">
-    <param name="n" type="i32"/>
-    <ret type="bool"/>
-    <if>
-      <lt><var name="n"/><int>2</int></lt>
-      <return><bool>false</bool></return>
-    </if>
-    <var name="d"><int>2</int></var>
-    <while>
-      <le><mul><var name="d"/><var name="d"/></mul><var name="n"/></le>
-      <if>
-        <eq><mod><var name="n"/><var name="d"/></mod><int>0</int></eq>
-        <return><bool>false</bool></return>
-      </if>
-      <set name="d"><add><var name="d"/><int>1</int></add></set>
-    </while>
-    <return><bool>true</bool></return>
-  </fn>
+module showcase;
 
-  <fn name="fib">
-    <param name="n" type="i32"/>
-    <ret type="i32"/>
-    <if>
-      <le><var name="n"/><int>1</int></le>
-      <return><var name="n"/></return>
-      <else>
-        <return>
-          <add>
-            <call name="fib"><sub><var name="n"/><int>1</int></sub></call>
-            <call name="fib"><sub><var name="n"/><int>2</int></sub></call>
-          </add>
-        </return>
-      </else>
-    </if>
-  </fn>
+export function is_prime(n: i32): bool {
+  if (n < 2) {
+    return false;
+  }
+  let d = 2;
+  while (d * d <= n) {
+    if (n % d == 0) {
+      return false;
+    }
+    d = d + 1;
+  }
+  return true;
+}
 
-  <fn name="sum_evens_below">
-    <param name="limit" type="i32"/>
-    <ret type="i32"/>
-    <var name="i"><int>0</int></var>
-    <var name="total"><int>0</int></var>
-    <while>
-      <bool>true</bool>
-      <set name="i"><add><var name="i"/><int>1</int></add></set>
-      <if><ge><var name="i"/><var name="limit"/></ge><break/></if>
-      <if>
-        <ne><mod><var name="i"/><int>2</int></mod><int>0</int></ne>
-        <continue/>
-      </if>
-      <set name="total"><add><var name="total"/><var name="i"/></add></set>
-    </while>
-    <return><var name="total"/></return>
-  </fn>
+function fib(n: i32): i32 {
+  if (n <= 1) {
+    return n;
+  } else {
+    return fib(n - 1) + fib(n - 2);
+  }
+}
 
-  <fn name="describe">
-    <param name="label" type="string"/>
-    <ret type="string"/>
-    <return><var name="label"/></return>
-  </fn>
+function sum_evens_below(limit: i32): i32 {
+  let i = 0;
+  let total = 0;
+  while (true) {
+    i = i + 1;
+    if (i >= limit) {
+      break;
+    }
+    if (i % 2 != 0) {
+      continue;
+    }
+    total = total + i;
+  }
+  return total;
+}
 
-  <fn name="main">
-    <print><string>-- primes 2..15 --</string></print>
-    <var name="k"><int>2</int></var>
-    <while>
-      <le><var name="k"/><int>15</int></le>
-      <if>
-        <call name="is_prime"><var name="k"/></call>
-        <print><var name="k"/></print>
-      </if>
-      <set name="k"><add><var name="k"/><int>1</int></add></set>
-    </while>
+function describe(label: string): string {
+  return label;
+}
 
-    <print><string>-- fib(10) --</string></print>
-    <print><call name="fib"><int>10</int></call></print>
+function main(): void {
+  print("-- primes 2..15 --");
+  let k = 2;
+  while (k <= 15) {
+    if (is_prime(k)) {
+      print(k);
+    }
+    k = k + 1;
+  }
 
-    <print><string>-- sum of evens below 20 --</string></print>
-    <print><call name="sum_evens_below"><int>20</int></call></print>
+  print("-- fib(10) --");
+  print(fib(10));
 
-    <var name="msg"><string>escapes:\t"hi"\nsecond line</string></var>
-    <print><call name="describe"><var name="msg"/></call></print>
-    <var name="pi"><float>3.14159</float></var>
-    <print><mul><var name="pi"/><float>2.0</float></mul></print>
-  </fn>
+  print("-- sum of evens below 20 --");
+  print(sum_evens_below(20));
 
-</module>
+  let msg = "escapes:\t\"hi\"\nsecond line";
+  print(describe(msg));
+  let pi = 3.14159;
+  print(pi * 2.0);
+}

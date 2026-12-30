@@ -1,0 +1,7 @@
+module demo;
+
+function main(): void {
+  let x = 40;
+  let y = 2;
+  print(x);
+}

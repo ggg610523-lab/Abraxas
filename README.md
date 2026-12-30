@@ -84,21 +84,21 @@ Environment variables:
 - If anything fails (kernel, `cc`, `ar`, or `rustc`), an existing `-o` binary is left **byte-identical** and no partial binary or temp files remain. Exit code `1` indicates usage/IO/`cc`/`ar`/`rustc` error.
 - `wimhof` refuses to write its output over any of its input `.abx` or `.c` files.
 
-## Canonical Syntax
+## Syntax (TypeScript-style `.abx`)
 
-```abx
-# demo
-"""
-multiline comment
-"""
-<module name="demo">
-  <fn name="main">
-    <var name="x"><int>40</int></var>
-    <var name="y"><int>2</int></var>
-    <print><var name="x"/></print>
-  </fn>
-</module>
+Abraxas source uses a TypeScript-like syntax (parsed by the Lean 4 kernel), lowered to the same checked AST and emitted as deterministic Rust.
+
+```ts
+module demo;
+
+function main(): void {
+  let x = 40;
+  let y = 2;
+  print(x);
+}
 ```
+
+Supported forms: `module`, `function` / `export function`, `extern function ... from "c_symbol";`, `let` bindings, assignments, `if/else`, `while`, `break`/`continue`, `return`, `print(...)`, expression calls, and typed params/returns (`i32`, `f64`, `bool`, `string`, `void`).
 
 Generated Rust (`abraxas --in file.abx --out file.rs` or `wimhof -S file.abx`):
 

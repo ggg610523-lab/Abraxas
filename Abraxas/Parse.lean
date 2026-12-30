@@ -1253,24 +1253,40 @@ private def tsParseFn (st : TsPState) (pub : Bool) (startSpan : Span) : Except D
   let endSp := match stmts.getLast? with | some s => rawStmtSpan s | none => nspan
   pure ({ name := name, pub := pub, params := params, retName := retName, stmts := stmts, span := tsSpan startSpan endSp }, st5)
 
-private def tsParseExtern (st : TsPState) (startSpan : Span) : Except Diag (RawExtern × TsPState) := do
-  -- extern function name(params): ret from "symbol";
-  let (_, st1) ← tsExpect .kwExtern "expected 'extern'" st
-  let (_, st2) ← tsExpect .kwFunction "expected 'function' after extern" st1
-  let (name, nspan, st3) ← tsExpectIdent st2
+private def tsParseExternDecl (st : TsPState) (startSpan : Span) : Except Diag (RawExtern × TsPState) := do
+  -- function name(params): ret from "symbol";   (inside extern or after extern keyword)
+  let (_, st1) ← tsExpect .kwFunction "expected 'function' in extern declaration" st
+  let (name, nspan, st2) ← tsExpectIdent st1
   let _ ← tsCheckName name nspan
-  let (params, st4) ← tsParseParams st3
-  let (retName, st5) ← tsParseRet st4
-  let (_, st6) ← tsExpect .kwFrom "expected 'from' followed by C symbol string in extern declaration" st5
-  let t := tsPeek st6
+  let (params, st3) ← tsParseParams st2
+  let (retName, st4) ← tsParseRet st3
+  let (_, st5) ← tsExpect .kwFrom "expected 'from' followed by C symbol string in extern declaration" st4
+  let t := tsPeek st5
   match t.tok with
   | .str sym =>
-    let st7 := { st6 with idx := st6.idx + 1 }
+    let st6 := { st5 with idx := st5.idx + 1 }
     if !isValidName sym then
       err t.span Code.badName s!"external C symbol '{sym}' must be a snake_case C identifier (not a Rust keyword)" "use [a-z_][a-z0-9_]*"
-    let (semiSp, st8) ← tsExpect .semi "expected ';' after extern declaration" st7
-    pure ({ name := name, symbol := sym, params := params, retName := retName, span := tsSpan startSpan semiSp }, st8)
+    let (semiSp, st7) ← tsExpect .semi "expected ';' after extern declaration" st6
+    pure ({ name := name, symbol := sym, params := params, retName := retName, span := tsSpan startSpan semiSp }, st7)
   | _ => err t.span Code.badSyntax "expected string literal for extern symbol"
+
+private def tsParseExtern (st : TsPState) (startSpan : Span) : Except Diag (List RawExtern × TsPState) := do
+  let (_, st1) ← tsExpect .kwExtern "expected 'extern'" st
+  if tsIs .lbrace st1 then
+    let (_, st2) ← tsExpect .lbrace "expected '{'" st1
+    let mut exts : List RawExtern := []
+    let mut st := st2
+    while !(tsIs .rbrace st) && !(tsIs .eof st) do
+      let t := tsPeek st
+      let (e, stn) ← tsParseExternDecl st t.span
+      exts := exts ++ [e]
+      st := stn
+    let (_, st3) ← tsExpect .rbrace "expected '}' to close extern block" st
+    pure (exts, st3)
+  else
+    let (e, st2) ← tsParseExternDecl st1 startSpan
+    pure ([e], st2)
 
 private def tsParseProgram (src : String) : Except Diag RawProgram := do
   let toks ← tsLexAll src 0 []
@@ -1291,8 +1307,8 @@ private def tsParseProgram (src : String) : Except Diag RawProgram := do
   while !(tsIs .eof st) do
     let t := tsPeek st
     if tsIs .kwExtern st then
-      let (e, st2) ← tsParseExtern st t.span
-      exts := exts ++ [e]
+      let (es, st2) ← tsParseExtern st t.span
+      exts := exts ++ es
       st := st2
     else if tsIs .kwExport st then
       let st1 := { st with idx := st.idx + 1 }

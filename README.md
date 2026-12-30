@@ -89,6 +89,7 @@ lake exe abraxas --in file.abx --check --emit-ast
 - [`docs/compiler.md`](docs/compiler.md) — compiler pipeline and internals
 - [`docs/ffi-and-opengl.md`](docs/ffi-and-opengl.md) — FFI and OpenGL demo
 - [`docs/development.md`](docs/development.md) — build/test/dev workflow
+- [`docs/roadmap.md`](docs/roadmap.md) — solutions/roadmap for FFI ergonomics, structs/enums, arrays/maps, modules/imports, generics, closures
 - [`architecture.md`](architecture.md) — design notes (legacy + evolving)
 - [`infrastructure.md`](infrastructure.md) — environment/layout notes
 

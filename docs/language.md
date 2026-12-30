@@ -91,6 +91,15 @@ extern function c_cos(x: f64): f64 from "cos";
 extern function c_exit(code: i32): void from "exit";
 ```
 
+You can also group externs in a block:
+
+```abx
+extern {
+  function c_sin(x: f64): f64 from "sin";
+  function c_cos(x: f64): f64 from "cos";
+}
+```
+
 ### Rules
 - Syntax: `extern function <name>(<params...>): <ret> from "<c_symbol>";`
 - `<c_symbol>` must be a valid snake_case C identifier and not a Rust keyword

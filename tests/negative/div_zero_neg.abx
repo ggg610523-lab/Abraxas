@@ -1,5 +1,5 @@
-<module name="m">
-  <fn name="main">
-    <print><div><int>5</int><neg><int>0</int></neg></div></print>
-  </fn>
-</module>
+module m;
+
+function main(): void {
+  print((5 / (-(0))));
+}

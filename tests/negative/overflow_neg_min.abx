@@ -1,5 +1,5 @@
-<module name="m">
-  <fn name="main">
-    <print><neg><int>-2147483648</int></neg></print>
-  </fn>
-</module>
+module m;
+
+function main(): void {
+  print((-(-2147483648)));
+}

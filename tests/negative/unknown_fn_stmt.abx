@@ -1,5 +1,5 @@
-<module name="m">
-  <fn name="main">
-    <call name="missing_fn"><int>1</int></call>
-  </fn>
-</module>
+module m;
+
+function main(): void {
+  missing_fn(1);
+}

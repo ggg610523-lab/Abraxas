@@ -1,0 +1,21 @@
+module demo;
+
+struct Point {
+  x: i32;
+  y: i32;
+}
+
+function sum_point(p: Point): i32 {
+  return p.x + p.y;
+}
+
+function make_point(x: i32, y: i32): Point {
+  return Point { x: x, y: y };
+}
+
+function main(): void {
+  let p = Point { x: 40, y: 2 };
+  print(sum_point(p));
+  let q = make_point(3, 4);
+  print(q.x + q.y);
+}

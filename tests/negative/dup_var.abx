@@ -1,6 +1,6 @@
-<module name="m">
-  <fn name="main">
-    <var name="x"><int>1</int></var>
-    <var name="x"><int>2</int></var>
-  </fn>
-</module>
+module m;
+
+function main(): void {
+  let x = 1;
+  let x = 2;
+}

@@ -1,7 +1,3 @@
-<module name="m">
-  <fn name="f">
-    <ret type="integer"/>
-  </fn>
-  <fn name="main">
-  </fn>
-</module>
+module m;
+function f(): integer { return 1; }
+function main(): void { }

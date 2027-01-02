@@ -1,5 +1,5 @@
-<module name="m">
-  <fn name="helper">
-    <var name="x"><int>1</int></var>
-  </fn>
-</module>
+module m;
+
+function helper(): void {
+  let x = 1;
+}

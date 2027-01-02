@@ -55,7 +55,7 @@ Ensure `~/.local/bin` is on `PATH`.
 
 The harness includes golden, negative, CLI, and driver/FFI-oriented checks.
 
-> Note: the frontend is now TS-only. Any remaining XML-style test fixtures must be converted to TS syntax to remain valid.
+> Note: the frontend is TS-only. `.abx` source/tests use TypeScript-style syntax.
 
 ## 6. Working Conventions
 
@@ -77,7 +77,7 @@ rustc -Dwarnings build/hello.rs -o build/hello && ./build/hello
 # Run TS example via wimhof
 wimhof examples/hello.abx -o build/hello && ./build/hello
 
-# OpenGL demo (macOS example)
+# OpenGL demo (macOS /linux example)
 wimhof examples/opengl_test.abx examples/opengl/gl_bridge.c \
   -o build/opengl_test \
   -I/opt/homebrew/include/SDL2 -L/opt/homebrew/lib -lSDL2 -lm \

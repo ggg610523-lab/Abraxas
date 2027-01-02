@@ -1,0 +1,18 @@
+module enum_test;
+
+enum Color {
+  Red,
+  Green,
+  Blue,
+}
+
+function same(c: Color): bool {
+  return c == Color.Red;
+}
+
+function main(): void {
+  let c = Color.Green;
+  print(c);
+  print(same(Color.Red));
+  print(same(c));
+}

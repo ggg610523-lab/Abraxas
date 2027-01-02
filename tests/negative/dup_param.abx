@@ -1,8 +1,7 @@
-<module name="m">
-  <fn name="f">
-    <param name="a" type="i32"/>
-    <param name="a" type="i32"/>
-  </fn>
-  <fn name="main">
-  </fn>
-</module>
+module m;
+
+function f(a: i32, a: i32): void {
+}
+
+function main(): void {
+}

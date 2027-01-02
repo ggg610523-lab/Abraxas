@@ -4,32 +4,32 @@ Read this before editing anything in `/home/build-01/abraxas`.
 
 ## Project Identity
 
-- **Language:** Abraxas, source extension `.abx`.
+- **Language:** Abraxas, source extension `.abx` (TypeScript-style syntax; XML frontend removed).
 - **Compiler kernel:** **Lean 4 `v4.37.1`** (Lake `5.0.0-src`, zero external Lake dependencies).
 - **Target:** **Rust** source (`.rs`), compiled AOT with `rustc` / `cargo` to native binaries. Version `1.1.0`.
-- **Pipeline:** `.abx` → Lean 4 `Parse` (raw markup + lowering) → `Check` (typed AST) → `Codegen` (Rust text) → `.rs` → `rustc -Dwarnings` → native binary.
+- **Pipeline:** `.abx` (TS-style) → Lean 4 `Parse` (lexer/parser → raw AST) → `Check` (typed AST) → `Codegen` (Rust text) → `.rs` → `rustc -Dwarnings` → native binary.
 - **Two user-facing executables:**
   - `wimhof` (`WimhofMain.lean`): clang-style native driver (`wimhof test.abx -o test`). Installed as symlink `~/.local/bin/wimhof` → `.lake/build/bin/wimhof` (`~/.local/bin` is on `PATH` via `.bashrc`).
   - `abraxas` (`Main.lean`): explicit `.abx` → `.rs` transpiler (`abraxas --in x.abx --out x.rs`).
 
 ## Non-Negotiable Constraints
 
-1. **Lean 4 kernel only.** AST, parsing/lowering, semantic checking, and codegen must live in `Abraxas/*.lean`. Never implement compiler behavior in Python, Node, Bash, or Rust. Bash/Python are allowed only for test harnesses or one-off file scaffolding.
-2. **No fake / wrapper tags.** Statements go **directly** inside `<fn>`, `<if>` (after condition, before `<else>`), `<else>`, and `<while>` (after condition). Never introduce `<body>`, `<let>`, HTML tags, or wrapper `<expr>` containers. `<body>` and `<let>` must continue to fail with `ABX0002`.
+1. **Lean 4 kernel only.** AST, parsing, semantic checking, and codegen must live in `Abraxas/*.lean`. Never implement compiler behavior in Python, Node, Bash, or Rust. Bash/Python are allowed only for test harnesses or one-off file scaffolding.
+2. **TS-only frontend.** `.abx` source is TypeScript-style syntax. Do not reintroduce XML parsing/lowering. Keep syntax simple and explicit (no fake wrappers).
 3. **Keep the canonical example verbatim.** `tests/golden/canonical.abx` and `examples/hello.abx` must keep the exact user-confirmed source, and `canonical.expected.rs` must keep:
    ```rust
    let x: i32 = 40i32;
    let y: i32 = 2i32;
    println!("{}", x);
    ```
-4. **`<var>` types are always inferred.** `<var name="x">` never takes a `type` attribute; its type comes from its initializer expression. Types are declared only on `<param type="..."/>` and `<ret type="..."/>`.
+4. **Types are inferred for locals.** `let x = ...;` infers type from the initializer. Types are declared explicitly on function parameters and return types.
 5. **NASA-level quality posture (honest, not marketing):**
    - no partial `.rs` or native binary writes on error (`abraxas` writes `.rs` only after full parse + check; `wimhof` runs `rustc` into a hidden temp file in `-o`'s directory and `IO.FS.rename`s only on success)
    - deterministic, byte-identical Rust output
    - source-located diagnostics with stable `ABX####` codes and hints
-   - no `sorry`, no `axiom`, no Lean `unsafe` definitions in Lean kernel sources; no `unsafe` in generated user Rust (only inside `mod abx_externs` when `<extern>` is used)
+   - no `sorry`, no `axiom`, no Lean `unsafe` definitions in Lean kernel sources; no `unsafe` in generated user Rust (only inside `mod abx_externs` when `extern` is used)
    - every golden program compiles cleanly under `rustc -Dwarnings`
-6. **Stay inside `/home/build-01/abraxas`.** Do not touch unrelated files in `/home/build-01` (`mayonnaise`, `Supernova`, media files, etc.), do not use sudo, and do not edit `~/.elan`, `~/.cargo`, `~/.rustup`. Put scratch scripts/logs in `/tmp/opencode`.
+6. **Stay inside the workspace.** Do not touch unrelated files outside this repo, do not use sudo, and do not edit `~/.elan`, `~/.cargo`, `~/.rustup`. Put scratch scripts/logs in `/tmp/opencode`.
 
 ## Environment and Commands
 
@@ -57,7 +57,7 @@ rustc -Dwarnings build/showcase.rs -o build/showcase && ./build/showcase
 |---|---|---|
 | `Abraxas/Diagnostics.lean` | `Pos`, `Span`, `Diag`, `Code` constants (`ABX0001`–`ABX0021`), caret renderer | No |
 | `Abraxas/AST.lean` | Typed AST (`Ty`, `Expr`, `Stmt`, `FnDecl`, `ExternDecl`, `Program`) | No |
-| `Abraxas/Parse.lean` | Markup lexer/parser (`RawNode`) + fail-closed lowering to `RawExpr`/`RawStmt`/`RawFn`/`RawExtern`/`RawProgram` (`lowerExtern`, shared `lowerRetType`) | No |
+| `Abraxas/Parse.lean` | TS lexer/parser + lowering to `RawExpr`/`RawStmt`/`RawFn`/`RawExtern`/`RawProgram` (TS-only `.abx` frontend) | No |
 | `Abraxas/Check.lean` | `checkProgram` — scopes, type inference, merged fn/extern signature table, `unit`-param rejection, static divide-by-zero/overflow proofs, return/control-flow checks | No |
 | `Abraxas/Codegen.lean` | `emitProgram` — deterministic Rust string from checked `Program`; `emitExternModule` appends inline `mod abx_externs` with safe wrappers over `mod raw` | No |
 | `Abraxas.lean` | Umbrella imports + `compileToRust` | No |
@@ -98,8 +98,8 @@ Follow these to avoid repeating known Lean elaboration/codegen failures:
 
 ## Adding or Changing Language Behavior
 
-1. Confirm the syntax is consistent with the no-fake-tag rule and user-confirmed direction. Do not invent tags silently; if the user specified a surface shape, follow it exactly.
-2. Implement in order: `AST.lean` → `Parse.lean` (`Raw*`, `lowerExpr`/`lowerStmt`/`lowerFn`) → `Check.lean` → `Codegen.lean`.
+1. Confirm the syntax is consistent with existing TS-style Abraxas syntax and user-confirmed direction. Do not invent syntax silently; if the user specified a surface shape, follow it exactly.
+2. Implement in order: `AST.lean` → `Parse.lean` (`Raw*`, TS parser/lowering) → `Check.lean` → `Codegen.lean`.
 3. Choose diagnostic codes from `Abraxas/Diagnostics.lean` (`Code.*`); add a new `ABX####` constant rather than reusing an unrelated code. Keep exit-code stage semantics (`2` parse/lowering, `3` check, `4` internal invariant `ABX0020`).
 4. Add tests:
    - Valid feature → `tests/golden/<name>.abx`, `<name>.expected.rs` (audited Rust output), `<name>.expected.out` (expected program stdout).
@@ -112,6 +112,6 @@ Follow these to avoid repeating known Lean elaboration/codegen failures:
 - [ ] `lake build` clean with zero Lean warnings.
 - [ ] `./tests/run_tests.sh` prints `failed: 0` and exits `0`.
 - [ ] `examples/hello.abx` and `tests/golden/canonical.abx` unchanged and emitting canonical `let`/`println!` lines.
-- [ ] No `<body>`/`<let>` accepted; no `sorry`/`axiom`/Lean `unsafe` added to Lean kernel sources; generated user code free of `unsafe` (`unsafe` only inside `mod abx_externs`).
+- [ ] No `sorry`/`axiom`/Lean `unsafe` added to Lean kernel sources; generated user code free of `unsafe` (`unsafe` only inside `mod abx_externs`).
 - [ ] Docs updated with exact, verified numbers (not stale `14/14` or v0 "planned" wording).
 - [ ] Temporary files left in `/tmp/opencode` (auto-cleaned by test harness), not scattered in repo.

@@ -1,0 +1,36 @@
+// Arrays, tuples, and stack-like push/pop builtins
+module collections;
+
+function sum(a: i32[]): i32 {
+  let total = 0;
+  let i = 0;
+  while (i < len(a)) {
+    total = total + a[i];
+    i = i + 1;
+  }
+  return total;
+}
+
+function main(): void {
+  let nums = [10, 20, 30];
+  nums[1] = 25;
+  print(nums);
+  print(len(nums));
+  print(sum(nums));
+  push(nums, 40);
+  print(pop(nums));
+  print(len(nums));
+  let pair = (7, "ok");
+  print(pair.0);
+  print(pair.1);
+  let words = ["a", "b"];
+  push(words, "c");
+  print(words[2]);
+  print(pop(words));
+  let t: (i32, bool) = (1, true);
+  print(t);
+  let empty: i32[] = [];
+  print(len(empty));
+  push(empty, 5);
+  print(pop(empty));
+}

@@ -1,7 +1,7 @@
-<module name="m">
-  <fn name="f">
-    <param name="a" type="unit"/>
-  </fn>
-  <fn name="main">
-  </fn>
-</module>
+module m;
+
+function f(a: unit): void {
+}
+
+function main(): void {
+}

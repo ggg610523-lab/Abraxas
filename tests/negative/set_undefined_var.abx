@@ -1,5 +1,5 @@
-<module name="m">
-  <fn name="main">
-    <set name="nope"><int>1</int></set>
-  </fn>
-</module>
+module m;
+
+function main(): void {
+  nope = 1;
+}

@@ -20,7 +20,7 @@ This document explains how the Abraxas compiler is structured and how a `.abx` f
 ## 2. Key Modules
 
 - `Abraxas/AST.lean` — checked AST types (`Ty`, `Expr`, `Stmt`, `FnDecl`, `ExternDecl`, `Program`)
-- `Abraxas/Parse.lean` — TS lexer/parser + legacy XML parser/lowering code present in file; `parseProgram` currently uses TS parser
+- `Abraxas/Parse.lean` — TS lexer/parser; `parseProgram` parses TypeScript-style `.abx` directly to `RawProgram`
 - `Abraxas/Check.lean` — type checking, scope rules, return-path checks, static checks
 - `Abraxas/Codegen.lean` — Rust emission (including FFI wrapper module)
 - `Abraxas/Diagnostics.lean` — source spans and `ABX####` diagnostics
@@ -57,7 +57,7 @@ The TS frontend is a hand-rolled lexer + recursive-descent parser:
 - Parses blocks/statements and precedence-climbing style expression parsing
 - Produces `Raw*` nodes with source spans for diagnostics
 
-Design choice: TS frontend lowers directly to `RawProgram` (no XML node layer needed).
+Design choice: the TS frontend lowers directly to `RawProgram` (no intermediate markup/XML node layer).
 
 ## 5. Semantic Checking
 

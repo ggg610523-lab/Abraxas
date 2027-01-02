@@ -50,6 +50,14 @@ private def exprPrec : Expr → Nat
   | .float t     => if t.startsWith "-" then 10 else 11
   | .un _ _      => 10
   | .bin op _ _  => binPrec op
+  | .field _ _ _ => 11
+  | .index _ _ _ => 11
+  | .enumLit _ _ => 11
+  | .mapLit _ _ => 11
+  | .mapGet _ _ _ => 11
+  | .structLit _ _ => 11
+  | .arrayLit _ _ => 11
+  | .tupleLit _  => 11
   | _            => 11
 
 private def isCmpExpr : Expr → Bool
@@ -59,30 +67,50 @@ private def isCmpExpr : Expr → Bool
 private def paren (b : Bool) (s : String) : String :=
   if b then "(" ++ s ++ ")" else s
 
-/-- Non-recursive helper: cloning form for string variables in move positions. -/
-private def stringClone? : Expr → Option String
-  | .var n .str => some (n ++ ".clone()")
-  | _           => none
+private def ownedTy : Ty → Bool
+  | .str | .struct _ | .array _ | .tuple _ | .enum _ | .map _ _ => true
+  | _ => false
+
+private def debugFmtTy : Ty → Bool
+  | .struct _ | .array _ | .tuple _ | .enum _ | .map _ _ | .unit => true
+  | _ => false
 
 private def callTarget (exts : List String) (n : String) : String :=
   if exts.contains n then "abx_externs::" ++ n else n
 
 mutual
 
-private def emitExprCtx (exts : List String) (ctx : Nat) (e : Expr) : String :=
+/-- Cloning form for owned values in move positions (strings, structs, arrays, tuples). -/
+private partial def stringClone? (exts : List String) : Expr → Option String
+  | .var n ty => if ownedTy ty then some (n ++ ".clone()") else none
+  | .field target fname ty =>
+    if ownedTy ty then some (emitExprCtx exts 11 target ++ "." ++ fname ++ ".clone()") else none
+  | .index target idx ty =>
+    if ownedTy ty then some ("(" ++ emitExprCtx exts 11 target ++ "[" ++ emitExprCtx exts 0 idx ++ " as usize]).clone()") else none
+  | _           => none
+
+private partial def emitExprCtx (exts : List String) (ctx : Nat) (e : Expr) : String :=
   let raw := emitRaw exts e
   paren (exprPrec e < ctx) raw
 
-private def emitRaw (exts : List String) : Expr → String
+private partial def emitRaw (exts : List String) : Expr → String
   | .int v       => s!"{v}i32"
   | .float t     => emitFloat t
   | .bool true   => "true"
   | .bool false  => "false"
   | .string v    => "String::from(\"" ++ escapeRust v ++ "\")"
   | .var n _     => n
+  | .call "len" [a] =>
+    "(" ++ emitExprCtx exts 11 a ++ ".len() as i32)"
+  | .call "map_has" [m, k] =>
+    emitExprCtx exts 11 m ++ ".contains_key(&" ++ emitExprCtx exts 0 k ++ ")"
+  | .call "pop" [.var n _] =>
+    n ++ ".pop().unwrap()"
+  | .call "push" [.var n _, v] =>
+    n ++ ".push(" ++ (match stringClone? exts v with | some s => s | none => emitExprCtx exts 0 v) ++ ")"
   | .call n args =>
     callTarget exts n ++ "(" ++ String.intercalate ", " (args.map (fun a =>
-      match stringClone? a with
+      match stringClone? exts a with
       | some s => s
       | none => emitExprCtx exts 0 a)) ++ ")"
   | .bin op l r  =>
@@ -97,6 +125,25 @@ private def emitRaw (exts : List String) : Expr → String
   | .un op e =>
     let s := emitExprCtx exts 10 e
     if op == .neg && s.startsWith "-" then "-(" ++ s ++ ")" else op.rust ++ s
+  | .structLit name fields =>
+    name ++ " { " ++ String.intercalate ", " (fields.map (fun kv =>
+      kv.1 ++ ": " ++ (match stringClone? exts kv.2 with | some sc => sc | none => emitExprCtx exts 0 kv.2))) ++ " }"
+  | .field target fname _ =>
+    emitExprCtx exts 11 target ++ "." ++ fname
+  | .arrayLit elems _ =>
+    "vec![" ++ String.intercalate ", " (elems.map (fun e =>
+      match stringClone? exts e with | some s => s | none => emitExprCtx exts 0 e)) ++ "]"
+  | .tupleLit elems =>
+    "(" ++ String.intercalate ", " (elems.map (fun e =>
+      match stringClone? exts e with | some s => s | none => emitExprCtx exts 0 e)) ++
+      (if elems.length == 1 then "," else "") ++ ")"
+  | .index target idx _ =>
+    emitExprCtx exts 11 target ++ "[" ++ emitExprCtx exts 0 idx ++ " as usize]"
+  | .enumLit name variant => name ++ "::" ++ variant
+  | .mapLit _ _ => "std::collections::HashMap::new()"
+  | .mapGet target key valTy =>
+    let get := emitExprCtx exts 11 target ++ ".get(&" ++ emitExprCtx exts 0 key ++ ").unwrap()"
+    if ownedTy valTy then "(" ++ get ++ ").clone()" else "*" ++ get
 
 end
 
@@ -105,7 +152,7 @@ private def emitExpr (exts : List String) (e : Expr) : String := emitExprCtx ext
 /-- Expression in an ownership-transferring position: clone owned strings so a
     variable remains usable afterwards, matching Abraxas value semantics. -/
 private def emitMove (exts : List String) (e : Expr) : String :=
-  match stringClone? e with
+  match stringClone? exts e with
   | some s => s
   | none   => emitExpr exts e
 
@@ -124,7 +171,20 @@ private def emitStmt (exts : List String) (indent : String) : Stmt → String
     indent ++ "let " ++ (if isMut then "mut " else "") ++ name ++ ": " ++ ty.rust ++
       " = " ++ emitMove exts val ++ ";"
   | .set name val => indent ++ name ++ " = " ++ emitMove exts val ++ ";"
-  | .print val    => indent ++ "println!(\"{}\", " ++ emitExpr exts val ++ ");"
+  | .indexSet name idx val =>
+    indent ++ name ++ "[" ++ emitExpr exts idx ++ " as usize] = " ++ emitMove exts val ++ ";"
+  | .mapSet name key val =>
+    indent ++ name ++ ".insert(" ++ emitMove exts key ++ ", " ++ emitMove exts val ++ ");"
+  | .print val    =>
+    let fmt := match val with
+      | .var _ ty | .field _ _ ty | .index _ _ ty => if debugFmtTy ty then "{:?}" else "{}"
+      | .structLit _ _ | .arrayLit _ _ | .tupleLit _ => "{:?}"
+      | _ => "{}"
+    indent ++ "println!(\"" ++ fmt ++ "\", " ++ emitExpr exts val ++ ");"
+  | .callStmt "push" (.var n _ :: v :: []) =>
+    indent ++ n ++ ".push(" ++ emitMove exts v ++ ");"
+  | .callStmt "pop" [.var n _] =>
+    indent ++ n ++ ".pop();"
   | .callStmt n args => indent ++ callTarget exts n ++ "(" ++ emitCallArgs exts args ++ ");"
   | .returnStmt none => indent ++ "return;"
   | .returnStmt (some v) => indent ++ "return " ++ emitMove exts v ++ ";"
@@ -142,15 +202,40 @@ private def emitStmt (exts : List String) (indent : String) : Stmt → String
 
 end
 
-/-- Names assigned by `<set>` anywhere in a block (drives `mut` parameter emission). -/
+/-- Names mutated anywhere in a block (drives `mut` parameter emission). -/
+private def collectExprMutNamesFuel : Nat → Expr → List String
+  | 0, _ => []
+  | fuel + 1, e =>
+    match e with
+    | .call "pop" [.var v _] => [v]
+    | .call n args => (if n == "push" then match args with | .var v _ :: _ => [v] | _ => [] else []) ++
+        args.foldl (fun acc a => acc ++ collectExprMutNamesFuel fuel a) []
+    | .bin _ l r => collectExprMutNamesFuel fuel l ++ collectExprMutNamesFuel fuel r
+    | .un _ a => collectExprMutNamesFuel fuel a
+    | .structLit _ fields => fields.foldl (fun acc (_, v) => acc ++ collectExprMutNamesFuel fuel v) []
+    | .field t _ _ => collectExprMutNamesFuel fuel t
+    | .arrayLit es _ | .tupleLit es => es.foldl (fun acc a => acc ++ collectExprMutNamesFuel fuel a) []
+    | .index t i _ => collectExprMutNamesFuel fuel t ++ collectExprMutNamesFuel fuel i
+    | _ => []
+
 private def collectSetNamesFuel : Nat → List Stmt → List String
   | 0, _ => []
   | _ + 1, [] => []
   | fuel + 1, s :: ss =>
     let more := match s with
-      | .set n _      => [n]
-      | .ifStmt _ t e => collectSetNamesFuel fuel t ++ collectSetNamesFuel fuel e
-      | .whileStmt _ b => collectSetNamesFuel fuel b
+      | .set n v      => [n] ++ collectExprMutNamesFuel fuel v
+      | .varBind _ _ _ v => collectExprMutNamesFuel fuel v
+      | .indexSet n i v | .mapSet n i v => [n] ++ collectExprMutNamesFuel fuel i ++ collectExprMutNamesFuel fuel v
+      | .print v      => collectExprMutNamesFuel fuel v
+      | .callStmt n args =>
+        (if (n == "push" || n == "pop") then
+          match args with
+          | .var v _ :: _ => [v]
+          | _ => []
+        else []) ++ args.foldl (fun acc a => acc ++ collectExprMutNamesFuel fuel a) []
+      | .returnStmt (some v) => collectExprMutNamesFuel fuel v
+      | .ifStmt c t e => collectExprMutNamesFuel fuel c ++ collectSetNamesFuel fuel t ++ collectSetNamesFuel fuel e
+      | .whileStmt c b => collectExprMutNamesFuel fuel c ++ collectSetNamesFuel fuel b
       | _             => []
     more ++ collectSetNamesFuel fuel ss
 
@@ -178,6 +263,7 @@ private def externRawTy : Ty → String
   | .bool => "i32"
   | .str  => "*const std::os::raw::c_char"
   | .unit => "()"
+  | .struct _ | .array _ | .tuple _ | .enum _ | .map _ _ => "i32"
 
 private def externWrapTy : Ty → String
   | .i32  => "i32"
@@ -185,6 +271,8 @@ private def externWrapTy : Ty → String
   | .bool => "bool"
   | .str  => "String"
   | .unit => "()"
+  | .struct n => n
+  | .array _ | .tuple _ | .enum _ | .map _ _ => "i32"
 
 private def externRawParam (i : Nat) (p : Param) : String :=
   "p" ++ toString i ++ ": " ++ externRawTy p.ty
@@ -199,6 +287,7 @@ private def externArg (i : Nat) (t : Ty) : String :=
   | .bool => "if a" ++ toString i ++ " { 1 } else { 0 }"
   | .str  => "cs" ++ toString i ++ ".as_ptr()"
   | .unit => "()"
+  | .struct _ | .array _ | .tuple _ | .enum _ | .map _ _ => "0"
 
 private def emitExternFn (idx : Nat) (e : ExternDecl) : String :=
   let ps := e.params.mapIdx externWrapParam
@@ -225,6 +314,7 @@ private def emitExternFn (idx : Nat) (e : ExternDecl) : String :=
         "        } else {",
         "            unsafe { std::ffi::CStr::from_ptr(r) }.to_string_lossy().into_owned()",
         "        }"]
+    | .struct _ | .array _ | .tuple _ | .enum _ | .map _ _ => preludes ++ ["        " ++ call]
   sig ++ String.intercalate "\n" body ++ "\n    }"
 
 private def emitExternModule (exts : List ExternDecl) : String :=
@@ -248,11 +338,26 @@ private def emitExternModule (exts : List ExternDecl) : String :=
     "}\n"
 
 /-- Deterministic Rust emission from a checked Abraxas program. -/
+private def emitStruct (s : StructDecl) : String :=
+  "#[derive(Clone, Debug)]\nstruct " ++ s.name ++ " {\n" ++
+  String.intercalate "\n" (s.fields.map (fun f => "    " ++ f.name ++ ": " ++ f.ty.rust ++ ",")) ++
+  "\n}\n"
+
+private def emitEnum (e : EnumDecl) : String :=
+  "#[derive(Clone, Debug, PartialEq)]\nenum " ++ e.name ++ " {\n" ++
+  String.intercalate "\n" (e.variants.map (fun v => "    " ++ v ++ ",")) ++
+  "\n}\n"
+
+/-- Deterministic Rust emission from a checked Abraxas program. -/
 def emitProgram (p : Program) : String :=
   let exts := p.externs.map ExternDecl.name
   let header := "#![allow(unused_variables, dead_code)]\n// Generated by Abraxas (Lean 4 kernel). Do not edit.\n\n"
+  let structs := String.intercalate "\n" (p.structs.map emitStruct)
+  let enums := String.intercalate "\n" (p.enums.map emitEnum)
   let body := String.intercalate "\n" (p.fns.map (emitFn exts))
   let ffi := emitExternModule p.externs
-  if ffi.isEmpty then header ++ body else header ++ body ++ "\n" ++ ffi
+  let mid := if structs.isEmpty then enums else if enums.isEmpty then structs else structs ++ "\n" ++ enums
+  let top := if mid.isEmpty then header else header ++ mid ++ "\n"
+  if ffi.isEmpty then top ++ body else top ++ body ++ "\n" ++ ffi
 
 end Abraxas

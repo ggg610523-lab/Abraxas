@@ -1,11 +1,9 @@
-<module name="m">
-  <fn name="add2">
-    <param name="a" type="i32"/>
-    <param name="b" type="i32"/>
-    <ret type="i32"/>
-    <return><add><var name="a"/><var name="b"/></add></return>
-  </fn>
-  <fn name="main">
-    <print><call name="add2"><int>1</int></call></print>
-  </fn>
-</module>
+module m;
+
+function add2(a: i32, b: i32): i32 {
+  return (a + b);
+}
+
+function main(): void {
+  print(add2(1));
+}

@@ -1,7 +1,2 @@
-<module name="m">
-  <fn name="main">
-    <body>
-      <var name="x"><int>1</int></var>
-    </body>
-  </fn>
-</module>
+module m;
+function main(): void { body { let x = 1; } }

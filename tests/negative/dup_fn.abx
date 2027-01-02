@@ -1,4 +1,7 @@
-<module name="m">
-  <fn name="main"></fn>
-  <fn name="main"></fn>
-</module>
+module m;
+
+function main(): void {
+}
+
+function main(): void {
+}

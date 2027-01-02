@@ -1,5 +1,5 @@
-<module name="m">
-  <fn name="main">
-    <print><float>1e999</float></print>
-  </fn>
-</module>
+module m;
+
+function main(): void {
+  print(1e999);
+}

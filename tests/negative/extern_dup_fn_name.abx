@@ -1,10 +1,10 @@
-<module name="m">
-  <extern name="foo" symbol="c_foo">
-    <ret type="i32"/>
-  </extern>
-  <fn name="foo">
-    <ret type="i32"/>
-    <return><int>1</int></return>
-  </fn>
-  <fn name="main"/>
-</module>
+module m;
+
+extern function foo(): i32 from "c_foo";
+
+function foo(): i32 {
+  return 1;
+}
+
+function main(): void {
+}

@@ -1,6 +1,5 @@
-<module name="m">
-  <fn name="main">
-    <ret type="i32"/>
-    <return><int>0</int></return>
-  </fn>
-</module>
+module m;
+
+function main(): i32 {
+  return 0;
+}

@@ -162,7 +162,7 @@ fi
 # 6. Atomicity: failures leave any pre-existing -o binary byte-identical and clean up temp files
 cp "$WDIR/test" "$WDIR/protected_bin"
 protected_hash="$(sha256sum "$WDIR/protected_bin" | cut -d' ' -f1)"
-printf '<module name="m"><fn name="main">\n' > "$WDIR/bad_parse.abx"
+printf 'module m;\nfunction main( {\n' > "$WDIR/bad_parse.abx" 
 
 check_atomic_fail() {
   local desc="$1" want_exit="$2" want_diag="$3"; shift 3
@@ -240,43 +240,30 @@ wcli_check "-S with --check exits 1" 1 -S --check tests/golden/canonical.abx
 
 # 10. wimhof C companion files, -I/-D flags, and <extern> FFI boundary
 cat > "$WDIR/ffi_app.abx" <<'EOF'
-<module name="ffi_app">
-  <extern name="mix" symbol="abx_test_mix_i32">
-    <param name="a" type="i32"/>
-    <param name="b" type="i32"/>
-    <ret type="i32"/>
-  </extern>
-  <extern name="scale" symbol="abx_test_scale">
-    <param name="x" type="f64"/>
-    <param name="y" type="f64"/>
-    <ret type="f64"/>
-  </extern>
-  <extern name="flip" symbol="abx_test_flip">
-    <param name="b" type="bool"/>
-    <ret type="bool"/>
-  </extern>
-  <extern name="tag" symbol="abx_test_tag">
-    <param name="s" type="string"/>
-    <ret type="string"/>
-  </extern>
-  <extern name="noop" symbol="abx_test_noop"/>
-  <extern name="calls" symbol="abx_test_calls_made">
-    <ret type="i32"/>
-  </extern>
-  <fn name="main">
-    <print><call name="mix"><int>6</int><int>7</int></call></print>
-    <print><call name="scale"><float>2.5</float><float>4.0</float></call></print>
-    <print><call name="flip"><bool>true</bool></call></print>
-    <print><call name="flip"><bool>false</bool></call></print>
-    <var name="label"><string>abx</string></var>
-    <print><call name="tag"><var name="label"/></call></print>
-    <print><call name="tag"><string>second</string></call></print>
-    <print><var name="label"/></print>
-    <call name="noop"/>
-    <call name="noop"/>
-    <print><call name="calls"/></print>
-  </fn>
-</module>
+module ffi_app;
+
+extern {
+  function mix(a: i32, b: i32): i32 from "abx_test_mix_i32";
+  function scale(x: f64, y: f64): f64 from "abx_test_scale";
+  function flip(b: bool): bool from "abx_test_flip";
+  function tag(s: string): string from "abx_test_tag";
+  function noop(): void from "abx_test_noop";
+  function calls(): i32 from "abx_test_calls_made";
+}
+
+function main(): void {
+  print(mix(6, 7));
+  print(scale(2.5, 4.0));
+  print(flip(true));
+  print(flip(false));
+  let label = "abx";
+  print(tag(label));
+  print(tag("second"));
+  print(label);
+  noop();
+  noop();
+  print(calls());
+}
 EOF
 cat > "$WDIR/expected_ffi.out" <<'EOF'
 101

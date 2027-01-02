@@ -1,7 +1,6 @@
-<module name="m">
-  <extern name="foo" symbol="foo">
-    <param name="x" type="unit"/>
-    <ret type="i32"/>
-  </extern>
-  <fn name="main"/>
-</module>
+module m;
+
+extern function foo(x: unit): i32 from "foo";
+
+function main(): void {
+}

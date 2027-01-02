@@ -1,6 +1,6 @@
-<module name="m">
-  <extern name="foo" symbol="Bad-Symbol">
-    <ret type="i32"/>
-  </extern>
-  <fn name="main"/>
-</module>
+module m;
+
+extern function foo(): i32 from "Bad-Symbol";
+
+function main(): void {
+}

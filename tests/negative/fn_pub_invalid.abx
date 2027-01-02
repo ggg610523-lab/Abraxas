@@ -1,4 +1,2 @@
-<module name="m">
-  <fn name="main" pub="yes">
-  </fn>
-</module>
+module m;
+export export function main(): void { }

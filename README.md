@@ -95,4 +95,4 @@ lake exe abraxas --in file.abx --check --emit-ast
 
 ## Status note
 
-The compiler frontend is now TS-style only for `.abx`. Some older XML-era tests/docs in the repo may still need conversion.
+The compiler frontend is TypeScript-style only for `.abx` (XML frontend removed).

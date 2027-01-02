@@ -1,60 +1,42 @@
-# Functions: typed parameters, return types, recursion, pub visibility, calls
-"""
+// Functions: typed parameters, return types, recursion, pub visibility, calls
+/*
 param types are explicit on parameters only; locals autodetect from expressions
-"""
-<module name="functions">
-  <fn name="factorial" pub="true">
-    <param name="n" type="i32"/>
-    <ret type="i32"/>
-    <if>
-      <le><var name="n"/><int>1</int></le>
-      <return><int>1</int></return>
-    </if>
-    <return>
-      <mul><var name="n"/><call name="factorial"><sub><var name="n"/><int>1</int></sub></call></mul>
-    </return>
-  </fn>
+*/
+module functions;
 
-  <fn name="fib">
-    <param name="n" type="i32"/>
-    <ret type="i32"/>
-    <if>
-      <lt><var name="n"/><int>2</int></lt>
-      <return><var name="n"/></return>
-    </if>
-    <return>
-      <add>
-        <call name="fib"><sub><var name="n"/><int>1</int></sub></call>
-        <call name="fib"><sub><var name="n"/><int>2</int></sub></call>
-      </add>
-    </return>
-  </fn>
+export function factorial(n: i32): i32 {
+  if (n <= 1) {
+    return 1;
+  }
+  return n * factorial(n - 1);
+}
 
-  <fn name="accumulate">
-    <param name="acc" type="i32"/>
-    <param name="limit" type="i32"/>
-    <ret type="i32"/>
-    <while>
-      <lt><var name="acc"/><var name="limit"/></lt>
-      <set name="acc"><add><var name="acc"/><int>3</int></add></set>
-    </while>
-    <return><var name="acc"/></return>
-  </fn>
+function fib(n: i32): i32 {
+  if (n < 2) {
+    return n;
+  }
+  return fib(n - 1) + fib(n - 2);
+}
 
-  <fn name="log_line">
-    <param name="v" type="i32"/>
-    <print><var name="v"/></print>
-    <return/>
-  </fn>
+function accumulate(acc: i32, limit: i32): i32 {
+  while (acc < limit) {
+    acc = acc + 3;
+  }
+  return acc;
+}
 
-  <fn name="main">
-    <var name="a"><call name="factorial"><int>6</int></call></var>
-    <var name="b"><call name="fib"><int>10</int></call></var>
-    <print><add><var name="a"/><var name="b"/></add></print>
-    <call name="log_line"><var name="b"/></call>
-    <print><call name="accumulate"><int>0</int><int>10</int></call></print>
-    <var name="k"><int>7</int></var>
-    <set name="k"><mod><var name="k"/><int>3</int></mod></set>
-    <print><var name="k"/></print>
-  </fn>
-</module>
+function log_line(v: i32): void {
+  print(v);
+  return;
+}
+
+function main(): void {
+  let a = factorial(6);
+  let b = fib(10);
+  print(a + b);
+  log_line(b);
+  print(accumulate(0, 10));
+  let k = 7;
+  k = k % 3;
+  print(k);
+}

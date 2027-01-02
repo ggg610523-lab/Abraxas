@@ -1,5 +1,2 @@
-<module name="m">
-  <fn name="main">
-    <var name="let"><int>1</int></var>
-  </fn>
-</module>
+module m;
+function main(): void { let let = 1; }

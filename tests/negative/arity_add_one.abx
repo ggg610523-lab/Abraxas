@@ -1,5 +1,2 @@
-<module name="m">
-  <fn name="main">
-    <print><add><int>1</int></add></print>
-  </fn>
-</module>
+module m;
+function main(): void { print(+ 1); }

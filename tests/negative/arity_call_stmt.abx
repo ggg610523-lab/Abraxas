@@ -1,8 +1,8 @@
-<module name="m">
-  <fn name="log_it">
-    <param name="a" type="i32"/>
-  </fn>
-  <fn name="main">
-    <call name="log_it"><int>1</int><int>2</int></call>
-  </fn>
-</module>
+module m;
+
+function log_it(a: i32): void {
+}
+
+function main(): void {
+  log_it(1, 2);
+}

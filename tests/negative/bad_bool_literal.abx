@@ -1,5 +1,2 @@
-<module name="m">
-  <fn name="main">
-    <print><bool>yes</bool></print>
-  </fn>
-</module>
+module m;
+function main(): void { print(yes); }

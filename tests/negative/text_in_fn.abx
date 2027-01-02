@@ -1,5 +1,2 @@
-<module name="m">
-  <fn name="main">
-    stray text
-  </fn>
-</module>
+module m;
+function main(): void { "hello"; }

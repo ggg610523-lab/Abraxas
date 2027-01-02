@@ -1,5 +1,5 @@
-<module name="m">
-  <fn name="main">
-    <print><mul><mul><int>100000</int><int>1000</int></mul><int>30</int></mul></print>
-  </fn>
-</module>
+module m;
+
+function main(): void {
+  print(((100000 * 1000) * 30));
+}

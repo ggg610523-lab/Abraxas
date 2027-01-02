@@ -1,32 +1,21 @@
-# FFI golden test: links only against libc / libm symbols already linked by rustc.
-<module name="extern_ffi">
-  <extern name="c_cos" symbol="cos">
-    <param name="x" type="f64"/>
-    <ret type="f64"/>
-  </extern>
-  <extern name="c_abs" symbol="abs">
-    <param name="x" type="i32"/>
-    <ret type="i32"/>
-  </extern>
-  <extern name="c_getenv" symbol="getenv">
-    <param name="key" type="string"/>
-    <ret type="string"/>
-  </extern>
-  <extern name="c_srand" symbol="srand">
-    <param name="seed" type="i32"/>
-  </extern>
-  <extern name="c_rand" symbol="rand">
-    <ret type="i32"/>
-  </extern>
+// FFI golden test: links only against libc / libm symbols already linked by rustc.
+module extern_ffi;
 
-  <fn name="main">
-    <print><call name="c_cos"><float>0.0</float></call></print>
-    <print><call name="c_abs"><neg><int>42</int></neg></call></print>
-    <var name="k"><string>ABRAXAS_GOLDEN_UNSET_ENV_7C91</string></var>
-    <var name="v"><call name="c_getenv"><var name="k"/></call></var>
-    <print><eq><var name="v"/><string></string></eq></print>
-    <print><var name="k"/></print>
-    <call name="c_srand"><int>7</int></call>
-    <print><gt><call name="c_rand"/><int>0</int></gt></print>
-  </fn>
-</module>
+extern {
+  function c_cos(x: f64): f64 from "cos";
+  function c_abs(x: i32): i32 from "abs";
+  function c_getenv(key: string): string from "getenv";
+  function c_srand(seed: i32): void from "srand";
+  function c_rand(): i32 from "rand";
+}
+
+function main(): void {
+  print(c_cos(0.0));
+  print(c_abs(-42));
+  let k = "ABRAXAS_GOLDEN_UNSET_ENV_7C91";
+  let v = c_getenv(k);
+  print(v == "");
+  print(k);
+  c_srand(7);
+  print(c_rand() > 0);
+}

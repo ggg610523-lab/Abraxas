@@ -1,5 +1,2 @@
-<module name="m">
-  <fn name="main">
-    <while><bool>false</bool><else><break/></else></while>
-  </fn>
-</module>
+module m;
+function main(): void { while (false) { else { break; } } }

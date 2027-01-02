@@ -1,0 +1,19 @@
+// Maps: Map<K, V>, new_map(), indexed get/set, len, map_has
+module map_basic;
+
+function main(): void {
+  let scores: Map<string, i32> = new_map();
+  scores["alice"] = 10;
+  scores["bob"] = 20;
+  print(scores["alice"]);
+  print(scores["bob"]);
+  print(len(scores));
+  print(map_has(scores, "alice"));
+  print(map_has(scores, "carol"));
+  scores["alice"] = scores["alice"] + 5;
+  print(scores["alice"]);
+  let labels: Map<i32, string> = new_map();
+  labels[1] = "one";
+  print(labels[1]);
+  print(map_has(labels, 2));
+}

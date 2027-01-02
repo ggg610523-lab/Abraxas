@@ -1,5 +1,5 @@
-<module name="m">
-  <fn name="main">
-    <break/>
-  </fn>
-</module>
+module m;
+
+function main(): void {
+  break;
+}

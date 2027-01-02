@@ -1,5 +1,3 @@
-<module name="m">
-  <fn name="main">
-    <param name="a"/>
-  </fn>
-</module>
+module m;
+function f(a): void { }
+function main(): void { }

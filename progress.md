@@ -2,12 +2,27 @@
 
 ## Status
 
-- **Phase:** **v1.1.0 complete and verified end-to-end** (C FFI `<extern>`, `wimhof` C linking, and an OpenGL 3D test app written in Abraxas)
-- **Version:** `1.1.0` (`lakefile.lean` and `--version` agree)
-- **Date verified:** 2026-12-29
+- **Phase:** **Phase 1 (core language extensions) in progress** on top of v1.1.0 baseline
+- **Version:** `1.1.0` (compiler version unchanged; language/features evolving)
+- **Date verified:** 2027-01-02
 - **Language:** Abraxas (`.abx`)
 - **Compiler kernel:** Lean 4 `v4.37.1` / Lake `5.0.0-src` (zero external Lake dependencies)
-- **Target:** Rust `1.101.0` (AOT `.abx` → `.rs` → `rustc` → native binary)
+- **Target:** Rust (AOT `.abx` → `.rs` → `rustc` → native binary)
+
+## Current Milestone (2027-01-02, Day 1 / 15)
+
+- [x] 15-day plan recorded in `timeline.md` (goal: mature language path through Phase 1 → Phase 2 verified subset → Phase 3 hardening).
+- [x] Fixed Parse.lean build break (multi-line record literal parse issue in `mergeRawProgram`).
+- [x] In-progress Phase 1.1 slice compiles and passes tests: structs, C-like enums, struct literals/field access, enum variant construction/match, collections/maps baseline (see new golden tests: `struct_basic`, `enum_basic`, `collections`, `map_basic`).
+- [x] Existing TS-style golden/negative tests migrated/kept consistent with current frontend.
+- [x] Canonical examples unchanged (`examples/hello.abx`, `tests/golden/canonical.abx`).
+
+## Verification Evidence (2027-01-02)
+
+- `lake build` → **Build completed successfully (30 jobs)**.
+- `./tests/run_tests.sh` → **`passed: 143, failed: 0`** (exit 0). Includes 12 golden tests, 104 negative tests, 25 wimhof/driver/FFI checks, 2 OpenGL smoke checks (skipped when SDL2/OpenGL libs unavailable).
+
+## Baseline (v1.1.0, verified 2026-12-29)
 
 ## Confirmed User Requirements (unchanged anchors)
 

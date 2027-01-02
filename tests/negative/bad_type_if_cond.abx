@@ -1,5 +1,7 @@
-<module name="m">
-  <fn name="main">
-    <if><int>1</int><print><int>1</int></print></if>
-  </fn>
-</module>
+module m;
+
+function main(): void {
+  if (1) {
+    print(1);
+  }
+}

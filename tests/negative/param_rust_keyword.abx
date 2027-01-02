@@ -1,5 +1,4 @@
-<module name="m">
-  <fn name="main">
-    <param name="fn" type="i32"/>
-  </fn>
-</module>
+module m;
+
+function main(fn: i32): void {
+}

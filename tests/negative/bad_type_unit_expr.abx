@@ -1,8 +1,9 @@
-<module name="m">
-  <fn name="log_line">
-    <print><int>1</int></print>
-  </fn>
-  <fn name="main">
-    <var name="x"><call name="log_line"/></var>
-  </fn>
-</module>
+module m;
+
+function log_line(): void {
+  print(1);
+}
+
+function main(): void {
+  let x = log_line();
+}

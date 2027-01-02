@@ -1,51 +1,52 @@
-# Codegen edge cases: precedence, float forms, empty blocks, cloning, unused helpers
-<module name="edge_cases">
-  <fn name="never_called">
-    <var name="unused_local"><int>99</int></var>
-  </fn>
+// Codegen edge cases: precedence, float forms, empty blocks, cloning, unused helpers
+module edge_cases;
 
-  <fn name="empty_block">
-    <if><bool>true</bool></if>
-    <while><bool>false</bool><break/></while>
-  </fn>
+function never_called(): void {
+  let unused_local = 99;
+}
 
-  <fn name="bump">
-    <param name="x" type="i32"/>
-    <ret type="i32"/>
-    <if><gt><var name="x"/><int>0</int></gt><set name="x"><add><var name="x"/><int>1</int></add></set></if>
-    <return><var name="x"/></return>
-  </fn>
+function empty_block(): void {
+  if (true) {
+  }
+  while (false) {
+    break;
+  }
+}
 
-  <fn name="echo">
-    <param name="s" type="string"/>
-    <ret type="string"/>
-    <return><var name="s"/></return>
-  </fn>
+function bump(x: i32): i32 {
+  if (x > 0) {
+    x = x + 1;
+  }
+  return x;
+}
 
-  <fn name="main">
-    <print><sub><int>10</int><sub><int>3</int><int>2</int></sub></sub></print>
-    <print><div><add><int>7</int><int>3</int></add><int>2</int></div></print>
-    <print><mul><sub><int>1</int><int>4</int></sub><int>3</int></mul></print>
-    <print><neg><neg><int>5</int></neg></neg></print>
-    <print><eq><lt><int>1</int><int>2</int></lt><gt><int>3</int><int>4</int></gt></eq></print>
-    <print><not><lt><int>5</int><int>3</int></lt></not></print>
-    <print><or><and><bool>true</bool><bool>false</bool></and><eq><int>2</int><int>2</int></eq></or></print>
-    <var name="a"><float>.5</float></var>
-    <var name="b"><float>5.</float></var>
-    <var name="c"><float>5.e2</float></var>
-    <var name="d"><float>1e-3</float></var>
-    <var name="e"><float>0e5</float></var>
-    <print><add><var name="a"/><var name="b"/></add></print>
-    <print><var name="c"/></print>
-    <print><var name="d"/></print>
-    <print><var name="e"/></print>
-    <call name="empty_block"/>
-    <print><call name="bump"><int>41</int></call></print>
-    <var name="orig"><string>keep me</string></var>
-    <var name="back"><call name="echo"><var name="orig"/></call></var>
-    <set name="orig"><string>changed</string></set>
-    <print><var name="orig"/></print>
-    <print><var name="back"/></print>
-    <return/>
-  </fn>
-</module>
+function echo(s: string): string {
+  return s;
+}
+
+function main(): void {
+  print(10 - (3 - 2));
+  print((7 + 3) / 2);
+  print((1 - 4) * 3);
+  print(-(-5));
+  print((1 < 2) == (3 > 4));
+  print(!(5 < 3));
+  print((true && false) || (2 == 2));
+  let a = .5;
+  let b = 5.;
+  let c = 5.e2;
+  let d = 1e-3;
+  let e = 0e5;
+  print(a + b);
+  print(c);
+  print(d);
+  print(e);
+  empty_block();
+  print(bump(41));
+  let orig = "keep me";
+  let back = echo(orig);
+  orig = "changed";
+  print(orig);
+  print(back);
+  return;
+}

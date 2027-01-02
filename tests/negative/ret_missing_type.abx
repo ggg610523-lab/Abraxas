@@ -1,5 +1,3 @@
-<module name="m">
-  <fn name="main">    <ret/>
-
-  </fn>
-</module>
+module m;
+function f(): { return 1; }
+function main(): void { }

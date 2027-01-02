@@ -1,15 +1,13 @@
-<module name="m">
-  <fn name="f">
-    <ret type="i32"/>
-    <if>
-      <bool>true</bool>
-      <return><int>1</int></return>
-      <else>
-        <return><int>2</int></return>
-      </else>
-    </if>
-    <return><int>3</int></return>
-  </fn>
-  <fn name="main">
-  </fn>
-</module>
+module m;
+
+function f(): i32 {
+  if (true) {
+    return 1;
+  } else {
+    return 2;
+  }
+  return 3;
+}
+
+function main(): void {
+}

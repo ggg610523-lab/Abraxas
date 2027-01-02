@@ -2,14 +2,6 @@ import Abraxas.AST
 
 namespace Abraxas
 
-/-- Raw parsed syntax tree (markup level, before semantic lowering). -/
-inductive RawNode where
-  | elem (name : String) (attrs : List (String × String)) (children : List RawNode) (span : Span)
-  | text (text : String) (span : Span)
-  deriving Repr
-
-instance : Inhabited RawNode := ⟨.text "" ⟨⟨1, 1⟩, ⟨1, 1⟩⟩⟩
-
 /-- Character classes. -/
 private def isSpace (c : Char) : Bool := c == ' ' || c == '\t' || c == '\r' || c == '\n'
 private def isAlpha (c : Char) : Bool :=
@@ -52,314 +44,14 @@ private def rustKeywords : List String :=
 def isValidName (s : String) : Bool :=
   isIdent s && s.all (fun c => !(('A' ≤ c) && (c ≤ 'Z'))) && !rustKeywords.contains s
 
-/-- Parser state monad with structured failures. State is a UTF-8 byte offset. -/
-abbrev PState := Nat
-structure PEnv where
-  src : String
-abbrev Parser (α : Type) := PEnv → PState → Except Diag (α × PState)
+/-- Type/struct names may use PascalCase (or snake_case), but must be valid identifiers and not Rust keywords. -/
+def isValidTypeName (s : String) : Bool :=
+  isIdent s && !rustKeywords.contains s
 
-namespace Parser
-
-instance : Monad Parser where
-  pure a := fun _ s => pure (a, s)
-  bind m f := fun env s => do
-    let (a, s') <- m env s
-    f a env s'
-
-instance : MonadExcept Diag Parser where
-  throw d := fun _ _ => Except.error d
-  tryCatch m h := fun env s =>
-    match m env s with
-    | Except.error e => h e env s
-    | r => r
-
-def env : Parser PEnv := fun e s => pure (e, s)
-def pos : Parser PState := fun _ s => pure (s, s)
-def setPos (p : PState) : Parser Unit := fun _ _ => pure ((), p)
-
-def fail (code : String) (msg : String) (hint : String := "") : Parser α := do
-  let e ← env
-  let s ← pos
-  throw { code := code, severity := .error, span := spanAt e.src s s, message := msg, hint := hint }
-
-def peek? : Parser (Option Char) := do
-  let e ← env
-  let s ← pos
-  pure (charAt e.src s)
-
-def advance : Parser Unit := do
-  let e ← env
-  let s ← pos
-  setPos (nextPos e.src s)
-
-def expectChar (c : Char) : Parser Unit := do
-  let p ← peek?
-  if p = some c then advance
-  else Parser.fail Code.badSyntax s!"expected '{c}'"
-
-end Parser
-
-open Parser
-
-/- All scanning loops strictly advance the byte offset; failure is explicit. -/
-
-private partial def skipLineComment : Parser Unit := do
-  let e ← env
-  let s ← pos
-  match charAt e.src s with
-  | none => pure ()
-  | some '\n' => advance
-  | some _ => advance; skipLineComment
-
-private partial def skipUntilTripleQuote : Parser Bool := do
-  let e ← env
-  let s ← pos
-  if startsWithAt e.src s tripleQuote then
-    for _ in [0 : 3] do advance
-    pure true
-  else
-    match charAt e.src s with
-    | none => pure false
-    | some _ => advance; skipUntilTripleQuote
-
-/-- Skip whitespace, `#` line comments and `""" ... """` multiline comments. -/
-private partial def skipTrivia : Parser Unit := do
-  let e ← env
-  let s ← pos
-  match charAt e.src s with
-  | none => pure ()
-  | some c =>
-    if isSpace c then
-      advance
-      skipTrivia
-    else if c == '#' then
-      skipLineComment
-      skipTrivia
-    else if startsWithAt e.src s tripleQuote then
-      for _ in [0 : 3] do advance
-      let closed ← skipUntilTripleQuote
-      if !closed then
-        Parser.fail Code.badSyntax "unterminated multiline comment" "close with \"\"\""
-      skipTrivia
-    else pure ()
-
-private partial def parseIdentRec (acc : String) : Parser String := do
-  let e ← env
-  let s ← pos
-  match charAt e.src s with
-  | some c =>
-    if isIdentChar c then
-      advance
-      parseIdentRec (acc.push c)
-    else pure acc
-  | none => pure acc
-
-private def parseIdent : Parser String := do
-  match ← peek? with
-  | some c =>
-    if !isAlpha c then Parser.fail Code.badSyntax "expected identifier"
-    else parseIdentRec ""
-  | none => Parser.fail Code.badSyntax "expected identifier"
-
-private partial def parseAttrValueRec (acc : String) : Parser String := do
-  let p ← peek?
-  match p with
-  | none => Parser.fail Code.badSyntax "unterminated attribute value" "close with '\"'"
-  | some '"' => advance; pure acc
-  | some '\\' =>
-    advance
-    let next ← peek?
-    advance
-    match next with
-    | some '\\' => parseAttrValueRec (acc.push '\\')
-    | some '"'  => parseAttrValueRec (acc.push '"')
-    | some 'n'  => parseAttrValueRec (acc.push '\n')
-    | some 't'  => parseAttrValueRec (acc.push '\t')
-    | some 'r'  => parseAttrValueRec (acc.push '\r')
-    | _ => Parser.fail Code.badAttr "invalid escape in attribute value" "use \\\\, \\\", \\n, \\t or \\r"
-  | some c => advance; parseAttrValueRec (acc.push c)
-
-private def parseAttrValue : Parser String := do
-  expectChar '"'
-  parseAttrValueRec ""
-
-private partial def parseAttrs (acc : List (String × String)) : Parser (List (String × String)) := do
-  skipTrivia
-  let e ← env
-  let s ← pos
-  match charAt e.src s with
-  | some '>' => pure acc
-  | some '/' => pure acc
-  | some c =>
-    if isAlpha c then do
-      let key ← parseIdent
-      skipTrivia
-      expectChar '='
-      skipTrivia
-      let val ← parseAttrValue
-      if acc.any (fun kv => kv.1 == key) then
-        Parser.fail Code.duplicateAttr s!"duplicate attribute '{key}'"
-      parseAttrs ((key, val) :: acc)
-    else
-      Parser.fail Code.badSyntax "expected attribute or '>'"
-  | none => Parser.fail Code.badSyntax "unexpected end of input inside tag"
-
-private def expectCloseTag (expected : String) : Parser Unit := do
-  let e ← env
-  let s ← pos
-  if !startsWithAt e.src s ['<', '/'] then
-    Parser.fail Code.badSyntax s!"expected closing tag '</{expected}>'"
-  for _ in [0 : 2] do advance
-  let actual ← parseIdent
-  if actual != expected then
-    Parser.fail Code.badSyntax s!"mismatched closing tag: expected '</{expected}>', found '</{actual}>'"
-  skipTrivia
-  expectChar '>'
-
-/-- Read non-comment text until '<', '#' or '"""'. -/
-private partial def parseTextChunkRec (acc : String) : Parser String := do
-  let e ← env
-  let s ← pos
-  if startsWithAt e.src s tripleQuote then pure acc
-  else
-    match charAt e.src s with
-    | none => pure acc
-    | some '<' => pure acc
-    | some '#' => pure acc
-    | some c => advance; parseTextChunkRec (acc.push c)
-
-private def parseTextChunk : Parser String := parseTextChunkRec ""
-
-/-- Read literal string body verbatim until the closing `</string>` tag. -/
-private partial def parseStringBodyRec (acc : String) : Parser String := do
-  let e ← env
-  let s ← pos
-  if startsWithAt e.src s ['<', '/'] then pure acc
-  else
-    match charAt e.src s with
-    | none => Parser.fail Code.badSyntax "unterminated <string> element" "close with '</string>'"
-    | some '<' => Parser.fail Code.badSyntax "unescaped '<' inside <string>"
-    | some c => advance; parseStringBodyRec (acc.push c)
-
-private def parseStringBody : Parser String := parseStringBodyRec ""
-
-private partial def parseChildrenCore (parseElem : Parser RawNode)
-    (parent : String) (rawString : Bool) (start : PState)
-    (acc : List RawNode) : Parser (List RawNode) := do
-  let e ← env
-  if rawString then do
-    let body ← parseStringBody
-    expectCloseTag parent
-    let s' ← pos
-    let txt : List RawNode :=
-      if body == "" then [] else [.text body (spanAt e.src start s')]
-    pure txt
-  else
-    skipTrivia
-    let s' ← pos
-    if startsWithAt e.src s' ['<', '/'] then do
-      expectCloseTag parent
-      pure acc.reverse
-    else
-      match charAt e.src s' with
-      | none =>
-        Parser.fail Code.badSyntax s!"unclosed <{parent}> element" s!"close with '</{parent}>'"
-      | some '<' => do
-        let node ← parseElem
-        parseChildrenCore parseElem parent false start (node :: acc)
-      | some _ => do
-        let chunk ← parseTextChunk
-        if chunk == "" then
-          parseChildrenCore parseElem parent false start acc
-        else do
-          let s'' ← pos
-          parseChildrenCore parseElem parent false start (.text chunk (spanAt e.src s' s'') :: acc)
-
-private partial def parseElement : Parser RawNode := do
-  let e ← env
-  let start ← pos
-  expectChar '<'
-  let name ← parseIdent
-  let attrs ← parseAttrs []
-  let sAfter ← pos
-  match charAt e.src sAfter with
-  | some '/' =>
-    advance
-    expectChar '>'
-    let stop ← pos
-    pure (.elem name attrs [] (spanAt e.src start stop))
-  | some '>' =>
-    advance
-    let children ← parseChildrenCore parseElement name (name == "string") start []
-    let stop ← pos
-    pure (.elem name attrs children (spanAt e.src start stop))
-  | _ => Parser.fail Code.badSyntax "expected '>' or '/>'"
-
-/-- Parse a full Abraxas document: trivia, exactly one root element, trivia, EOF. -/
-private def parseDocument : Parser RawNode := do
-  skipTrivia
-  let root ← parseElement
-  skipTrivia
-  let e ← env
-  let s ← pos
-  match charAt e.src s with
-  | none => pure root
-  | some _ => Parser.fail Code.badSyntax "unexpected content after root element"
-
-def parse (src : String) : Except Diag RawNode :=
-  (parseDocument { src := src } 0).map Prod.fst
-
--- ============================================================================
--- Lowering: raw markup -> restricted Abraxas AST (fail closed)
--- ============================================================================
 
 private def err (span : Span) (code : String) (msg : String) (hint : String := "") : Except Diag α :=
   throw { code := code, severity := .error, span := span, message := msg, hint := hint }
 
-private def checkAttrs (allowed : List String) (required : List String)
-    (attrs : List (String × String)) (span : Span) : Except Diag Unit := do
-  for (k, _) in attrs do
-    if !allowed.contains k then
-      err span Code.unknownAttr s!"unknown attribute '{k}'" s!"allowed: {String.intercalate ", " allowed}"
-  for k in required do
-    if !attrs.any (fun kv => kv.1 == k) then
-      err span Code.badAttr s!"missing required attribute '{k}'"
-
-private def getName (attrs : List (String × String)) (span : Span) : Except Diag String := do
-  match attrs.find? (fun kv => kv.1 == "name") with
-  | none => err span Code.badAttr "missing required attribute 'name'"
-  | some (_, v) =>
-    if !isValidName v then
-      err span Code.badName s!"invalid identifier '{v}'" "use snake_case [a-z_][a-z0-9_]*, avoiding Rust keywords"
-    else pure v
-private def getAttr (key : String) (attrs : List (String × String)) : Option String :=
-  (attrs.find? (fun kv => kv.1 == key)).map Prod.snd
-
-private def textOf (children : List RawNode) (span : Span) : Except Diag String := do
-  match children with
-  | [] => pure ""
-  | [.text t _] => pure t
-  | [.elem n _ _ s] => err s Code.badShape s!"expected text content, found <{n}>"
-  | _ => err span Code.badShape "expected a single text value"
-
-/-- Decode backslash escapes inside `<string>` literal bodies. -/
-private def decodeString (s : String) (span : Span) : Except Diag String :=
-  go s.toList ""
-where
-  go : List Char → String → Except Diag String
-  | [], acc => pure acc
-  | '\\' :: '\\' :: cs, acc => go cs (acc.push '\\')
-  | '\\' :: '"' :: cs, acc  => go cs (acc.push '"')
-  | '\\' :: 'n' :: cs, acc  => go cs (acc.push '\n')
-  | '\\' :: 't' :: cs, acc  => go cs (acc.push '\t')
-  | '\\' :: 'r' :: cs, acc  => go cs (acc.push '\r')
-  | '\\' :: c :: _, _ =>
-    err span Code.badEscape s!"unknown escape '\\{c}' in <string>" "use \\\\, \\\", \\n, \\t or \\r"
-  | '\\' :: [], _ =>
-    err span Code.badEscape "trailing backslash in <string>"
-  | c :: cs, acc => go cs (acc.push c)
-
-/-- Only `-` is a valid literal sign (Rust has no unary `+`, and `String.toInt?` rejects `+`). -/
 private def withoutSign (t : String) : String :=
   (if t.startsWith "-" then t.drop 1 else t).toString
 
@@ -412,19 +104,27 @@ private def floatMagnitudeOk (t : String) : Bool :=
     expVal + Int.ofNat beforeDot ≤ 308
 
 inductive RawExpr where
-  | int    (v : Int)              (span : Span)
-  | float  (text : String)        (span : Span)
-  | bool   (v : Bool)             (span : Span)
-  | string (v : String)           (span : Span)
-  | var    (name : String)        (span : Span)
-  | call   (name : String) (args : List RawExpr) (span : Span)
-  | bin    (op : BinOp) (lhs : RawExpr) (rhs : RawExpr) (span : Span)
-  | un     (op : UnOp) (e : RawExpr) (span : Span)
+  | int       (v : Int)              (span : Span)
+  | float     (text : String)        (span : Span)
+  | bool      (v : Bool)             (span : Span)
+  | string    (v : String)           (span : Span)
+  | var       (name : String)        (span : Span)
+  | call      (name : String) (args : List RawExpr) (span : Span)
+  | bin       (op : BinOp) (lhs : RawExpr) (rhs : RawExpr) (span : Span)
+  | un        (op : UnOp) (e : RawExpr) (span : Span)
+  | structLit (name : String) (fields : List (String × RawExpr)) (span : Span)
+  | field     (target : RawExpr) (field : String) (span : Span)
+  | arrayLit  (elems : List RawExpr) (span : Span)
+  | tupleLit  (elems : List RawExpr) (span : Span)
+  | index     (target : RawExpr) (idx : RawExpr) (span : Span)
   deriving Repr
 
+instance : Inhabited RawExpr := ⟨.int 0 ⟨⟨1, 1⟩, ⟨1, 1⟩⟩⟩
+
 inductive RawStmt where
-  | varBind    (name : String) (value : RawExpr) (span : Span)
+  | varBind    (name : String) (tyName : Option String) (value : RawExpr) (span : Span)
   | set        (name : String) (value : RawExpr) (span : Span)
+  | indexSet   (name : String) (idx : RawExpr) (value : RawExpr) (span : Span)
   | print      (value : RawExpr) (span : Span)
   | callStmt   (name : String) (args : List RawExpr) (span : Span)
   | returnStmt (value : Option RawExpr) (span : Span)
@@ -457,303 +157,44 @@ structure RawExtern where
   span    : Span
   deriving Repr
 
+structure RawField where
+  name   : String
+  tyName : String
+  span   : Span
+  deriving Repr
+
+structure RawStructDecl where
+  name   : String
+  fields : List RawField
+  span   : Span
+  deriving Repr
+
+structure RawEnumDecl where
+  name     : String
+  variants : List String
+  span     : Span
+  deriving Repr
+
 structure RawProgram where
   name    : String
+  imports : List String
+  structs : List RawStructDecl
+  enums   : List RawEnumDecl
   fns     : List RawFn
   externs : List RawExtern
   span    : Span
   deriving Repr
 
-private def RawNode.tagName : RawNode → String
-  | .elem n _ _ _ => n
-  | .text _ _ => ""
-
-private def RawNode.nodeSpan : RawNode → Span
-  | .elem _ _ _ s => s
-  | .text _ s => s
-
-private def isExprTag : String → Bool
-  | "int" | "float" | "bool" | "string" | "var" | "call" => true
-  | s => (BinOp.fromName s).isSome || (UnOp.fromName s).isSome
-
-/-- Split children after `<if>` condition into then-body and optional final `<else>` body. -/
-private def splitElse (nodes : List RawNode) (span : Span) : Except Diag (List RawNode × List RawNode) :=
-  let (before, after) := nodes.span (fun n => n.tagName != "else")
-  match after with
-  | [] => pure (before, [])
-  | [.elem "else" _ elseKids _] => pure (before, elseKids)
-  | _ => err span Code.controlFlow "invalid <else> structure inside <if>"
-
--- Lowering is fuel-bounded: every recursive descent consumes one unit of fuel.
--- Starting fuel is the size of the source tree, so the bound can never be
--- exhausted by any well-formed tree while guaranteeing total, stack-safe code.
-mutual
-
-private def lowerExpr : Nat → RawNode → Except Diag RawExpr
-  | 0, n => err (n.nodeSpan) Code.internal "internal expression nesting limit exceeded"
-  | fuel + 1, n =>
-    match n with
-    | .text _ span => err span Code.badText "unexpected text where an expression was expected"
-    | .elem name attrs kids span =>
-      match name with
-      | "int" => do
-        checkAttrs [] [] attrs span
-        let t ← textOf kids span
-        let t := t.trimAscii.toString
-        if !isIntText t then
-          err span Code.badLiteral s!"invalid <int> literal '{t}'" "use optional sign followed by decimal digits"
-        let v ← match String.toInt? t with
-          | some i => pure i
-          | none => err span Code.badLiteral s!"invalid <int> literal '{t}'"
-        if v < -2147483648 || v > 2147483647 then
-          err span Code.badLiteral s!"<int> literal '{t}' is outside i32 range"
-        pure (.int v span)
-      | "float" => do
-        checkAttrs [] [] attrs span
-        let t ← textOf kids span
-        let t := t.trimAscii.toString
-        if !isFloatText t then
-          err span Code.badLiteral s!"invalid <float> literal '{t}'" "e.g. 3.14, -0.5, 1e3"
-        if !floatMagnitudeOk t then
-          err span Code.badLiteral s!"<float> literal '{t}' is outside the supported magnitude (< 1e308)"
-        pure (.float t span)
-      | "bool" => do
-        checkAttrs [] [] attrs span
-        let t ← textOf kids span
-        let t := t.trimAscii.toString
-        match t with
-        | "true"  => pure (.bool true span)
-        | "false" => pure (.bool false span)
-        | _ => err span Code.badLiteral s!"invalid <bool> literal '{t}'" "use true or false"
-      | "string" => do
-        checkAttrs [] [] attrs span
-        pure (.string (← decodeString (← textOf kids span) span) span)
-      | "var" => do
-        checkAttrs ["name"] ["name"] attrs span
-        pure (.var (← getName attrs span) span)
-      | "call" => do
-        checkAttrs ["name"] ["name"] attrs span
-        let fname ← getName attrs span
-        let args ← kids.mapM (lowerExpr fuel)
-        pure (.call fname args span)
-      | op =>
-        match BinOp.fromName op with
-        | some bop => do
-          checkAttrs [] [] attrs span
-          match kids with
-          | [l, r] => pure (.bin bop (← lowerExpr fuel l) (← lowerExpr fuel r) span)
-          | [] => err span Code.arity s!"<{op}> requires 2 operands"
-          | _ => err span Code.arity s!"<{op}> accepts exactly 2 operands"
-        | none =>
-          match UnOp.fromName op with
-          | some uop => do
-            checkAttrs [] [] attrs span
-            match kids with
-            | [e] => pure (.un uop (← lowerExpr fuel e) span)
-            | [] => err span Code.arity s!"<{op}> requires 1 operand"
-            | _ => err span Code.arity s!"<{op}> accepts exactly 1 operand"
-          | none => err span Code.unknownTag s!"unknown expression tag <{op}>"
-
-private def lowerStmt : Nat → RawNode → Except Diag RawStmt
-  | 0, n => err (n.nodeSpan) Code.internal "internal statement nesting limit exceeded"
-  | fuel + 1, n =>
-    match n with
-    | .text _ span => err span Code.badText "unexpected text inside <fn>"
-    | .elem name attrs kids span =>
-      match name with
-      | "var" => do
-        checkAttrs ["name"] ["name"] attrs span
-        let vname ← getName attrs span
-        match kids with
-        | [child] => pure (.varBind vname (← lowerExpr fuel child) span)
-        | [] => err span Code.badShape "<var name=\"...\"> requires a value expression"
-        | _  => err span Code.badShape "<var name=\"...\"> accepts exactly one value expression"
-      | "set" => do
-        checkAttrs ["name"] ["name"] attrs span
-        let vname ← getName attrs span
-        match kids with
-        | [child] => pure (.set vname (← lowerExpr fuel child) span)
-        | [] => err span Code.badShape "<set name=\"...\"> requires a value expression"
-        | _  => err span Code.badShape "<set name=\"...\"> accepts exactly one value expression"
-      | "print" => do
-        checkAttrs [] [] attrs span
-        match kids with
-        | [child] => pure (.print (← lowerExpr fuel child) span)
-        | [] => err span Code.badShape "<print> requires one expression"
-        | _  => err span Code.badShape "<print> accepts exactly one expression"
-      | "call" => do
-        checkAttrs ["name"] ["name"] attrs span
-        let fname ← getName attrs span
-        let args ← kids.mapM (lowerExpr fuel)
-        pure (.callStmt fname args span)
-      | "return" => do
-        checkAttrs [] [] attrs span
-        match kids with
-        | [] => pure (.returnStmt none span)
-        | [child] => pure (.returnStmt (some (← lowerExpr fuel child)) span)
-        | _ => err span Code.badShape "<return> accepts at most one expression"
-      | "break" => do
-        checkAttrs [] [] attrs span
-        if !kids.isEmpty then err span Code.badShape "<break/> must be empty"
-        pure (.breakStmt span)
-      | "continue" => do
-        checkAttrs [] [] attrs span
-        if !kids.isEmpty then err span Code.badShape "<continue/> must be empty"
-        pure (.continueStmt span)
-      | "else" => err span Code.controlFlow "<else> is only valid as the final child of <if>"
-      | "if" => do
-        checkAttrs [] [] attrs span
-        match kids with
-        | [] => err span Code.controlFlow "<if> requires a condition expression"
-        | .text _ ts :: _ => err ts Code.badText "unexpected text inside <if>"
-        | cond :: rest =>
-          if !isExprTag cond.tagName then
-            err cond.nodeSpan Code.controlFlow "first child of <if> must be a condition expression"
-          let cexpr ← lowerExpr fuel cond
-          let (thenNodes, elseNodes) ← splitElse rest span
-          let thenBody ← thenNodes.mapM (lowerStmt fuel)
-          let elseBody ← elseNodes.mapM (lowerStmt fuel)
-          pure (.ifStmt cexpr thenBody elseBody span)
-      | "while" => do
-        checkAttrs [] [] attrs span
-        match kids with
-        | [] => err span Code.controlFlow "<while> requires a condition expression"
-        | .text _ ts :: _ => err ts Code.badText "unexpected text inside <while>"
-        | cond :: rest =>
-          if !isExprTag cond.tagName then
-            err cond.nodeSpan Code.controlFlow "first child of <while> must be a condition expression"
-          let cexpr ← lowerExpr fuel cond
-          for k in rest do
-            if k.tagName == "else" then
-              err k.nodeSpan Code.controlFlow "<else> is not allowed inside <while>"
-          let body ← rest.mapM (lowerStmt fuel)
-          pure (.whileStmt cexpr body span)
-      | other => err span Code.unknownTag s!"unknown tag <{other}> inside <fn>" "allowed: var, set, print, call, return, if, while, break, continue"
-
-end
-
-private def lowerParam (n : RawNode) : Except Diag RawParam :=
-  match n with
-  | .text _ span => err span Code.badText "unexpected text inside <fn>"
-  | .elem "param" attrs kids span => do
-    checkAttrs ["name", "type"] ["name", "type"] attrs span
-    let pname ← getName attrs span
-    match getAttr "type" attrs with
-    | none => err span Code.badAttr "missing required attribute 'type'"
-    | some t =>
-      if (Ty.fromName t).isNone then
-        err span Code.badType s!"unknown type '{t}'" "allowed: i32, f64, bool, string, unit"
-      if !kids.isEmpty then err span Code.badShape "<param/> must be empty"
-      pure { name := pname, tyName := t, span := span }
-  | .elem other _ _ span =>
-    err span Code.unknownTag s!"unknown tag <{other}> in parameter list" "use <param name=\"...\" type=\"...\"/>"
-
-private def lowerRetType (rattrs : List (String × String)) (rkids : List RawNode)
-    (rspan : Span) : Except Diag String := do
-  checkAttrs ["type"] ["type"] rattrs rspan
-  if !rkids.isEmpty then err rspan Code.badShape "<ret/> must be empty"
-  match getAttr "type" rattrs with
-  | none => err rspan Code.badAttr "missing required attribute 'type' on <ret/>"
-  | some t =>
-    if (Ty.fromName t).isNone then
-      err rspan Code.badType s!"unknown type '{t}'" "allowed: i32, f64, bool, string, unit"
-    pure t
-
-private def lowerFn (fuel : Nat) (n : RawNode) : Except Diag RawFn :=
-  match n with
-  | .text _ span => err span Code.badText "unexpected text inside <module>"
-  | .elem "fn" attrs kids span => do
-    checkAttrs ["name", "pub"] ["name"] attrs span
-    let fname ← getName attrs span
-    let pubVal ← match getAttr "pub" attrs with
-      | none => pure false
-      | some "true" => pure true
-      | some "false" => pure false
-      | some v => err span Code.badAttr s!"invalid pub='{v}'" "use true or false"
-    -- Decl order: params*, optional <ret/>, then statements
-    let (paramNodes, rest) := kids.span (fun k => k.tagName == "param")
-    let params ← paramNodes.mapM lowerParam
-    let (retNodes, stmtNodes) := rest.span (fun k => k.tagName == "ret")
-    let retName ←
-      match retNodes with
-      | [] => pure "unit"
-      | [.elem "ret" rattrs rkids rspan] => lowerRetType rattrs rkids rspan
-      | _ => err span Code.controlFlow "at most one <ret/> is allowed per function"
-    for k in stmtNodes do
-      if k.tagName == "param" || k.tagName == "ret" then
-        err k.nodeSpan Code.controlFlow "function header tags (<param/>, <ret/>) must precede statements"
-    let stmts ← stmtNodes.mapM (lowerStmt fuel)
-    pure { name := fname, pub := pubVal, params := params, retName := retName, stmts := stmts, span := span }
-  | .elem other _ _ span =>
-    err span Code.unknownTag s!"unknown tag <{other}> inside <module>" "allowed declarations: fn, extern"
-
-/-- Lower a top-level `<extern name="..." symbol="...">` C ABI declaration. -/
-private def lowerExtern (n : RawNode) : Except Diag RawExtern :=
-  match n with
-  | .text _ span => err span Code.badText "unexpected text inside <module>"
-  | .elem "extern" attrs kids span => do
-    checkAttrs ["name", "symbol"] ["name", "symbol"] attrs span
-    let ename ← getName attrs span
-    let sym ← match getAttr "symbol" attrs with
-      | some s => pure s
-      | none => err span Code.badAttr "missing required attribute 'symbol' on <extern>"
-    if !isValidName sym then
-      err span Code.badName s!"external C symbol '{sym}' must be a snake_case C identifier (not a Rust keyword)" "use [a-z_][a-z0-9_]*"
-    let (paramNodes, rest) := kids.span (fun k => k.tagName == "param")
-    let params ← paramNodes.mapM lowerParam
-    let (retNodes, tailNodes) := rest.span (fun k => k.tagName == "ret")
-    let retName ←
-      match retNodes with
-      | [] => pure "unit"
-      | [.elem "ret" rattrs rkids rspan] => lowerRetType rattrs rkids rspan
-      | _ => err span Code.controlFlow "at most one <ret/> is allowed per <extern>"
-    for k in tailNodes do
-      match k with
-      | .text _ ts => err ts Code.badText "unexpected text inside <extern>"
-      | .elem kn _ _ kspan =>
-        if kn == "param" || kn == "ret" then
-          err kspan Code.controlFlow "header tags (<param/>, <ret/>) must precede any other children in <extern>"
-        else
-          err kspan Code.badShape s!"<extern> cannot contain <{kn}>; only <param/> and <ret/> are allowed"
-    pure { name := ename, symbol := sym, params := params, retName := retName, span := span }
-  | .elem other _ _ span =>
-    err span Code.unknownTag s!"expected <extern>, found <{other}>"
-
-/-- A computable upper bound on recursion depth of a raw syntax tree. -/
-private def nodeFuel (n : RawNode) : Nat :=
-  match n with
-  | .elem _ _ kids _ => 1 + kids.foldl (fun acc k => acc + nodeFuel k) 0
-  | .text _ _ => 1
-termination_by n
-
-private def lowerProgram (root : RawNode) : Except Diag RawProgram :=
-  match root with
-  | .text _ span => err span Code.badText "root element must be <module>"
-  | .elem "module" attrs kids span => do
-    checkAttrs ["name"] ["name"] attrs span
-    let mname ← getName attrs span
-    let fuel := nodeFuel root
-    let mut fns : List RawFn := []
-    let mut exts : List RawExtern := []
-    for k in kids do
-      if k.tagName == "extern" then
-        exts := exts ++ [← lowerExtern k]
-      else
-        fns := fns ++ [← lowerFn fuel k]
-    pure { name := mname, fns := fns, externs := exts, span := span }
-  | .elem other _ _ span =>
-    err span Code.unknownTag s!"root element must be <module>, found <{other}>"
-
--- ============================================================================
--- TypeScript-syntax frontend (alternative to XML). Produces RawProgram directly.
+-- TypeScript-syntax frontend. Produces RawProgram directly.
+-- Abraxas source is TypeScript-style (.abx).
 -- ============================================================================
 
 private inductive TsTok where
   | ident (s : String) | int (s : String) | float (s : String) | str (s : String)
   | kwModule | kwFunction | kwExtern | kwFrom | kwExport | kwLet | kwReturn
-  | kwIf | kwElse | kwWhile | kwBreak | kwContinue | kwTrue | kwFalse | kwPrint
-  | lparen | rparen | lbrace | rbrace | comma | colon | semi | eq | eqeq | ne | lt | le | gt | ge
-  | plus | minus | star | slash | percent | andand | oror | bang | at
+  | kwIf | kwElse | kwWhile | kwBreak | kwContinue | kwTrue | kwFalse | kwPrint | kwStruct | kwEnum | kwImport
+  | lparen | rparen | lbrace | rbrace | lbrack | rbrack | comma | colon | semi | eq | eqeq | ne | lt | le | gt | ge
+  | plus | minus | star | slash | percent | andand | oror | bang | at | dot
   | eof
   deriving Repr, BEq, Inhabited
 
@@ -767,12 +208,12 @@ private def tsTokText : TsTok → String
   | .kwModule => "module" | .kwFunction => "function" | .kwExtern => "extern"
   | .kwFrom => "from" | .kwExport => "export" | .kwLet => "let" | .kwReturn => "return"
   | .kwIf => "if" | .kwElse => "else" | .kwWhile => "while" | .kwBreak => "break"
-  | .kwContinue => "continue" | .kwTrue => "true" | .kwFalse => "false" | .kwPrint => "print"
-  | .lparen => "(" | .rparen => ")" | .lbrace => "{" | .rbrace => "}" | .comma => ","
+  | .kwContinue => "continue" | .kwTrue => "true" | .kwFalse => "false" | .kwPrint => "print" | .kwStruct => "struct" | .kwEnum => "enum" | .kwImport => "import"
+  | .lparen => "(" | .rparen => ")" | .lbrace => "{" | .rbrace => "}" | .lbrack => "[" | .rbrack => "]" | .comma => ","
   | .colon => ":" | .semi => ";" | .eq => "=" | .eqeq => "==" | .ne => "!="
   | .lt => "<" | .le => "<=" | .gt => ">" | .ge => ">="
   | .plus => "+" | .minus => "-" | .star => "*" | .slash => "/" | .percent => "%"
-  | .andand => "&&" | .oror => "||" | .bang => "!" | .at => "@"
+  | .andand => "&&" | .oror => "||" | .bang => "!" | .at => "@" | .dot => "."
   | .eof => "end of file"
 
 private def tsIsIdentStart (c : Char) : Bool := isAlpha c
@@ -809,7 +250,7 @@ private def tsLexIdentOrKw (s : String) : TsTok :=
   | "module" => .kwModule | "function" => .kwFunction | "extern" => .kwExtern
   | "from" => .kwFrom | "export" => .kwExport | "let" => .kwLet | "return" => .kwReturn
   | "if" => .kwIf | "else" => .kwElse | "while" => .kwWhile | "break" => .kwBreak
-  | "continue" => .kwContinue | "true" => .kwTrue | "false" => .kwFalse | "print" => .kwPrint
+  | "continue" => .kwContinue | "true" => .kwTrue | "false" => .kwFalse | "print" => .kwPrint | "struct" => .kwStruct | "enum" => .kwEnum | "import" => .kwImport
   | _ => .ident s
 
 private def tsLexNumber (src : String) (i start : Nat) (sawDot sawExp : Bool) (fuel : Nat) : Nat × TsTok :=
@@ -821,7 +262,8 @@ private def tsLexNumber (src : String) (i start : Nat) (sawDot sawExp : Bool) (f
     match charAt src i with
     | some c =>
       if isDigit c then tsLexNumber src (nextPos src i) start sawDot sawExp fuel
-      else if !sawDot && !sawExp && c == '.' && (match charAt src (nextPos src i) with | some d => isDigit d | none => false) then
+      else if !sawDot && !sawExp && c == '.' then
+        -- accept 1.2, 1., .5 (dot-first handled in tsLexOne) as float
         tsLexNumber src (nextPos src i) start true sawExp fuel
       else if !sawExp && (c == 'e' || c == 'E') then
         let j := nextPos src i
@@ -872,6 +314,15 @@ private def tsLexOne (src : String) (i : Nat) : Except Diag TsToken := do
   if c == '"' then
     let (k, s) ← tsLexString src j "" i
     return mk (.str s) k
+  if c == '.' then
+    match charAt src j with
+    | some d =>
+      if isDigit d then
+        let (k, tok) := tsLexNumber src j i true false (src.utf8ByteSize + 1)
+        return mk tok k
+      else
+        return mk .dot j
+    | none => return mk .dot j
   match c, charAt src j with
   | '=', some '=' => return mk .eqeq (nextPos src j)
   | '!', some '=' => return mk .ne (nextPos src j)
@@ -883,6 +334,8 @@ private def tsLexOne (src : String) (i : Nat) : Except Diag TsToken := do
   | ')', _ => return mk .rparen j
   | '{', _ => return mk .lbrace j
   | '}', _ => return mk .rbrace j
+  | '[', _ => return mk .lbrack j
+  | ']', _ => return mk .rbrack j
   | ',', _ => return mk .comma j
   | ':', _ => return mk .colon j
   | ';', _ => return mk .semi j
@@ -938,6 +391,13 @@ private def tsExpectIdent (st : TsPState) : Except Diag (String × Span × TsPSt
   | .ident s => pure (s, t.span, { st with idx := st.idx + 1 })
   | _ => err t.span Code.badSyntax s!"expected identifier, got '{tsTokText t.tok}'"
 
+/-- Numeric tuple field access like `.0` is lexed as a `.float` token ".0". -/
+private def tsTupleIdx? : TsTok → Option String
+  | .float txt =>
+    let digits := (txt.drop 1).toString
+    if txt.startsWith "." && !digits.isEmpty && digits.all isDigit then some digits else none
+  | _ => none
+
 private def tsExpect (tk : TsTok) (msg : String) (st : TsPState) : Except Diag (Span × TsPState) := do
   let t := tsPeek st
   if t.tok == tk then pure (t.span, { st with idx := st.idx + 1 })
@@ -953,23 +413,65 @@ private def tsSpan (a b : Span) : Span := ⟨a.start, b.stop⟩
 
 private def rawExprSpan : RawExpr → Span
   | .int _ sp | .float _ sp | .bool _ sp | .string _ sp | .var _ sp
-  | .call _ _ sp | .bin _ _ _ sp | .un _ _ sp => sp
+  | .call _ _ sp | .bin _ _ _ sp | .un _ _ sp | .structLit _ _ sp | .field _ _ sp
+  | .arrayLit _ sp | .tupleLit _ sp | .index _ _ sp => sp
 
 private def tsCheckName (name : String) (span : Span) : Except Diag String := do
   if !isValidName name then
     err span Code.badName s!"invalid identifier '{name}'" "use snake_case [a-z_][a-z0-9_]*, avoiding Rust keywords"
   pure name
 
-private def tsParseTypeName (st : TsPState) : Except Diag (String × Span × TsPState) := do
+private def tsCheckTypeName (name : String) (span : Span) : Except Diag String := do
+  if !isValidTypeName name then
+    err span Code.badName s!"invalid type name '{name}'" "use a valid identifier, avoiding Rust keywords"
+  pure name
+
+private partial def tsParseType (st : TsPState) : Except Diag (String × Span × TsPState) := do
   let t := tsPeek st
-  match t.tok with
-  | .ident s =>
-    match Ty.fromName s with
-    | some _ => pure (s, t.span, { st with idx := st.idx + 1 })
-    | none =>
-      if s == "void" then pure ("unit", t.span, { st with idx := st.idx + 1 })
-      else err t.span Code.unknownTag s!"unknown type '{s}'" "allowed: i32, f64, bool, string, void"
-  | _ => err t.span Code.badSyntax "expected type name"
+  if tsIs .lparen st then
+    -- tuple type: (i32, string)
+    let st1 := { st with idx := st.idx + 1 }
+    let mut elems : List String := []
+    let mut stc := st1
+    if !(tsIs .rparen stc) then
+      let mut first := true
+      while !(tsIs .rparen stc) && !(tsIs .eof stc) do
+        if !first then
+          let (_, stc2) ← tsExpect .comma "expected ',' in tuple type" stc
+          stc := stc2
+          if tsIs .rparen stc then
+            stc := { stc with idx := stc.idx + 1 }
+            break
+        let (e, _, stn) ← tsParseType stc
+        elems := elems ++ [e]
+        stc := stn
+        first := false
+    let (endSpan, st2) ← tsExpect .rparen "expected ')' after tuple type" stc
+    pure ("__tuple__:" ++ String.intercalate ";" elems, tsSpan t.span endSpan, st2)
+  else
+    match t.tok with
+    | .ident s =>
+      let base := if s == "void" then "unit" else s
+      if base != "unit" then
+        let _ ← tsCheckTypeName s t.span
+      let mut stc := { st with idx := st.idx + 1 }
+      let mut ty := base
+      if (s == "Map" || s == "map") && tsIs .lt stc then
+        let stLt := { stc with idx := stc.idx + 1 }
+        let (kt, _, stK) ← tsParseType stLt
+        let (_, stC) ← tsExpect .comma "expected ',' in Map<K, V> type" stK
+        let (vt, _, stV) ← tsParseType stC
+        let (_, stGt) ← tsExpect .gt "expected '>' after Map<K, V> type" stV
+        ty := "__map__:" ++ kt ++ "|" ++ vt
+        stc := stGt
+      -- array suffixes: i32[][]
+      while tsIs .lbrack stc do
+        let stB := { stc with idx := stc.idx + 1 }
+        let (_, stR) ← tsExpect .rbrack "expected ']' in array type" stB
+        ty := "__array__:" ++ ty
+        stc := stR
+      pure (ty, t.span, stc)
+    | _ => err t.span Code.badSyntax "expected type name" 
 
 mutual
 
@@ -999,13 +501,66 @@ private partial def tsParsePrimary (st : TsPState) : Except Diag (RawExpr × TsP
       let (args, st3) ← tsParseArgs st2
       let (endSpan, st4) ← tsExpect .rparen "expected ')' after arguments" st3
       pure (.call name args (tsSpan t.span endSpan), st4)
+    else if tsIs .lbrace st1 then
+      -- Struct literal: Name { field: expr, ... }
+      let (_, st2) ← tsExpect .lbrace "expected '{'" st1
+      let mut fields : List (String × RawExpr) := []
+      let mut stf := st2
+      if !(tsIs .rbrace stf) then
+        let mut first := true
+        while !(tsIs .rbrace stf) && !(tsIs .eof stf) do
+          if !first then
+            let (_, stc) ← tsExpect .comma "expected ',' between struct fields" stf
+            stf := stc
+            if tsIs .rbrace stf then break
+          let (fname, fspan, stn) ← tsExpectIdent stf
+          let _ ← tsCheckName fname fspan
+          let (_, stc) ← tsExpect .colon "expected ':' after struct field name" stn
+          let (v, stv) ← tsParseOr stc
+          fields := fields ++ [(fname, v)]
+          stf := stv
+          first := false
+      let (endSpan, st3) ← tsExpect .rbrace "expected '}' after struct literal" stf
+      pure (.structLit name fields (tsSpan t.span endSpan), st3)
     else
       pure (.var name t.span, st1)
+  | .lbrack =>
+    let st1 := { st with idx := st.idx + 1 }
+    let mut elems : List RawExpr := []
+    let mut stc := st1
+    if !(tsIs .rbrack stc) then
+      let mut first := true
+      while !(tsIs .rbrack stc) && !(tsIs .eof stc) do
+        if !first then
+          let (_, stc2) ← tsExpect .comma "expected ',' between array elements" stc
+          stc := stc2
+          if tsIs .rbrack stc then break
+        let (e, stn) ← tsParseOr stc
+        elems := elems ++ [e]
+        stc := stn
+        first := false
+    let (endSpan, st2) ← tsExpect .rbrack "expected ']' after array literal" stc
+    pure (.arrayLit elems (tsSpan t.span endSpan), st2)
   | .lparen =>
     let st1 := { st with idx := st.idx + 1 }
     let (e, st2) ← tsParseOr st1
-    let (_, st3) ← tsExpect .rparen "expected ')'" st2
-    pure (e, st3)
+    if tsIs .comma st2 then
+      -- tuple literal
+      let mut elems : List RawExpr := [e]
+      let mut stc := st2
+      while tsIs .comma stc do
+        let (_, stc2) ← tsExpect .comma "expected ','" stc
+        if tsIs .rparen stc2 then
+          stc := stc2
+          break
+        let (en, stn) ← tsParseOr stc2
+        elems := elems ++ [en]
+        stc := stn
+      let (endSpan, st3) ← tsExpect .rparen "expected ')' after tuple" stc
+      pure (.tupleLit elems (tsSpan t.span endSpan), st3)
+    else
+      let (_, st3) ← tsExpect .rparen "expected ')'" st2
+      pure (e, st3)
   | _ => err t.span Code.badSyntax s!"expected expression, got '{tsTokText t.tok}'"
 
 private partial def tsParseArgs (st : TsPState) : Except Diag (List RawExpr × TsPState) := do
@@ -1041,7 +596,27 @@ private partial def tsParseUnary (st : TsPState) : Except Diag (RawExpr × TsPSt
     let st1 := { st with idx := st.idx + 1 }
     let (e, st2) ← tsParseUnary st1
     pure (.un .not e (tsSpan t.span (rawExprSpan e)), st2)
-  | _ => tsParsePrimary st
+  | _ =>
+    let (e0, st1) ← tsParsePrimary st
+    let mut e := e0
+    let mut stc := st1
+    while tsIs .dot stc || tsIs .lbrack stc || tsTupleIdx? (tsPeek stc).tok != none do
+      if tsIs .dot stc then
+        let stDot := { stc with idx := stc.idx + 1 }
+        let (fname, fspan, stn) ← tsExpectIdent stDot
+        e := .field e fname (tsSpan (rawExprSpan e) fspan)
+        stc := stn
+      else if let some idx := tsTupleIdx? (tsPeek stc).tok then
+        let dt := tsPeek stc
+        e := .field e idx (tsSpan (rawExprSpan e) dt.span)
+        stc := { stc with idx := stc.idx + 1 }
+      else
+        let stB := { stc with idx := stc.idx + 1 }
+        let (ie, stI) ← tsParseOr stB
+        let (endSpan, stN) ← tsExpect .rbrack "expected ']' after index" stI
+        e := .index e ie (tsSpan (rawExprSpan e) endSpan)
+        stc := stN
+    pure (e, stc)
 
 private partial def tsParseMul (st : TsPState) : Except Diag (RawExpr × TsPState) := do
   let (lhs, st1) ← tsParseUnary st
@@ -1116,7 +691,7 @@ end
 private def tsParseExpr (st : TsPState) : Except Diag (RawExpr × TsPState) := tsParseOr st
 
 private def rawStmtSpan : RawStmt → Span
-  | .varBind _ _ sp | .set _ _ sp | .print _ sp | .callStmt _ _ sp
+  | .varBind _ _ _ sp | .set _ _ sp | .indexSet _ _ _ sp | .print _ sp | .callStmt _ _ sp
   | .returnStmt _ sp | .ifStmt _ _ _ sp | .whileStmt _ _ sp
   | .breakStmt sp | .continueStmt sp => sp
 
@@ -1140,10 +715,15 @@ private partial def tsParseStmt (st : TsPState) : Except Diag (RawStmt × TsPSta
     let st1 := { st with idx := st.idx + 1 }
     let (name, nspan, st2) ← tsExpectIdent st1
     let _ ← tsCheckName name nspan
-    let (_, st3) ← tsExpect .eq "expected '=' in let binding" st2
+    let (ann, st2b) ← if tsIs .colon st2 then do
+      let (_, stC) ← tsExpect .colon "expected ':'" st2
+      let (ty, _, stT) ← tsParseType stC
+      pure (some ty, stT)
+    else pure (none, st2)
+    let (_, st3) ← tsExpect .eq "expected '=' in let binding" st2b
     let (value, st4) ← tsParseExpr st3
     let (semiSp, st5) ← tsExpect .semi "expected ';' after let binding" st4
-    pure (.varBind name value (tsSpan t.span semiSp), st5)
+    pure (.varBind name ann value (tsSpan t.span semiSp), st5)
   | .kwReturn =>
     let st1 := { st with idx := st.idx + 1 }
     if tsIs .semi st1 then
@@ -1207,8 +787,16 @@ private partial def tsParseStmt (st : TsPState) : Except Diag (RawStmt × TsPSta
       let (_, st4) ← tsExpect .rparen "expected ')' after arguments" st3
       let (semiSp, st5) ← tsExpect .semi "expected ';' after call" st4
       pure (.callStmt name args (tsSpan t.span semiSp), st5)
+    else if tsIs .lbrack st1 then
+      let stB := { st1 with idx := st1.idx + 1 }
+      let (ie, stI) ← tsParseExpr stB
+      let (_, stR) ← tsExpect .rbrack "expected ']' after index" stI
+      let (_, stEq) ← tsExpect .eq "expected '=' after indexed target" stR
+      let (v, stV) ← tsParseExpr stEq
+      let (semiSp, stSemi) ← tsExpect .semi "expected ';' after indexed assignment" stV
+      pure (.indexSet name ie v (tsSpan t.span semiSp), stSemi)
     else
-      err t.span Code.badSyntax s!"unexpected identifier '{name}'; expected assignment or call"
+      err t.span Code.badSyntax s!"unexpected identifier '{name}'; expected assignment, call, or indexed assignment"
   | _ => err t.span Code.badSyntax s!"unexpected token '{tsTokText t.tok}' in statement position"
 
 end
@@ -1227,7 +815,7 @@ private def tsParseParams (st : TsPState) : Except Diag (List RawParam × TsPSta
       let (pname, pspan, st2) ← tsExpectIdent st
       let _ ← tsCheckName pname pspan
       let (_, st3) ← tsExpect .colon "expected ':' after parameter name" st2
-      let (tyName, _, st4) ← tsParseTypeName st3
+      let (tyName, _, st4) ← tsParseType st3
       params := params ++ [{ name := pname, tyName := tyName, span := pspan }]
       st := st4
       first := false
@@ -1238,7 +826,7 @@ private def tsParseParams (st : TsPState) : Except Diag (List RawParam × TsPSta
 private def tsParseRet (st : TsPState) : Except Diag (String × TsPState) := do
   if tsIs .colon st then
     let st1 := { st with idx := st.idx + 1 }
-    let (tyName, _, st2) ← tsParseTypeName st1
+    let (tyName, _, st2) ← tsParseType st1
     pure (tyName, st2)
   else
     pure ("unit", st)
@@ -1288,6 +876,46 @@ private def tsParseExtern (st : TsPState) (startSpan : Span) : Except Diag (List
     let (e, st2) ← tsParseExternDecl st1 startSpan
     pure ([e], st2)
 
+private def tsParseStructDecl (st : TsPState) (startSpan : Span) : Except Diag (RawStructDecl × TsPState) := do
+  let (_, st1) ← tsExpect .kwStruct "expected 'struct'" st
+  let (name, nspan, st2) ← tsExpectIdent st1
+  let _ ← tsCheckTypeName name nspan
+  let (_, st3) ← tsExpect .lbrace "expected '{' after struct name" st2
+  let mut fields : List RawField := []
+  let mut stc := st3
+  while !(tsIs .rbrace stc) && !(tsIs .eof stc) do
+    let (fname, fspan, stf) ← tsExpectIdent stc
+    let _ ← tsCheckName fname fspan
+    let (_, stColon) ← tsExpect .colon "expected ':' after struct field name" stf
+    let (tyName, _, stTy) ← tsParseType stColon
+    let (semiSp, stSemi) ← tsExpect .semi "expected ';' after struct field" stTy
+    fields := fields ++ [{ name := fname, tyName := tyName, span := tsSpan fspan semiSp }]
+    stc := stSemi
+  let (endSpan, st4) ← tsExpect .rbrace "expected '}' after struct body" stc
+  pure ({ name := name, fields := fields, span := tsSpan startSpan endSpan }, st4)
+
+private def tsParseEnumDecl (st : TsPState) (startSpan : Span) : Except Diag (RawEnumDecl × TsPState) := do
+  let (_, st1) ← tsExpect .kwEnum "expected 'enum'" st
+  let (name, nspan, st2) ← tsExpectIdent st1
+  let _ ← tsCheckTypeName name nspan
+  let (_, st3) ← tsExpect .lbrace "expected '{' after enum name" st2
+  let mut variants : List String := []
+  let mut stc := st3
+  while !(tsIs .rbrace stc) && !(tsIs .eof stc) do
+    let (vname, vspan, stv) ← tsExpectIdent stc
+    let _ ← tsCheckTypeName vname vspan
+    if variants.contains vname then
+      err vspan Code.duplicateName s!"duplicate enum variant '{vname}' in enum '{name}'"
+    variants := variants ++ [vname]
+    if tsIs .comma stv then
+      stc := { stv with idx := stv.idx + 1 }
+    else
+      stc := stv
+  if variants.isEmpty then
+    err startSpan Code.badSyntax s!"enum '{name}' must declare at least one variant"
+  let (endSpan, st4) ← tsExpect .rbrace "expected '}' after enum body" stc
+  pure ({ name := name, variants := variants, span := tsSpan startSpan endSpan }, st4)
+
 private def tsParseProgram (src : String) : Except Diag RawProgram := do
   let toks ← tsLexAll src 0 []
   let mut st : TsPState := { toks := toks.toArray, idx := 0 }
@@ -1304,11 +932,31 @@ private def tsParseProgram (src : String) : Except Diag RawProgram := do
     st := st3
   let mut fns : List RawFn := []
   let mut exts : List RawExtern := []
+  let mut imports : List String := []
+  let mut structs : List RawStructDecl := []
+  let mut enums : List RawEnumDecl := []
   while !(tsIs .eof st) do
     let t := tsPeek st
-    if tsIs .kwExtern st then
+    if tsIs .kwImport st then
+      let (_, st1) ← tsExpect .kwImport "expected 'import'" st
+      let (path, pspan, st2) ← match (tsPeek st1).tok with
+        | .str s => pure (s, (tsPeek st1).span, { st1 with idx := st1.idx + 1 })
+        | _ => err (tsPeek st1).span Code.badSyntax "expected string path after import"
+      let _ ← if path.isEmpty then err pspan Code.badSyntax "empty import path" else pure ()
+      let (_, st3) ← tsExpect .semi "expected ';' after import path" st2
+      imports := imports ++ [path]
+      st := st3
+    else if tsIs .kwExtern st then
       let (es, st2) ← tsParseExtern st t.span
       exts := exts ++ es
+      st := st2
+    else if tsIs .kwStruct st then
+      let (sd, st2) ← tsParseStructDecl st t.span
+      structs := structs ++ [sd]
+      st := st2
+    else if tsIs .kwEnum st then
+      let (ed, st2) ← tsParseEnumDecl st t.span
+      enums := enums ++ [ed]
       st := st2
     else if tsIs .kwExport st then
       let st1 := { st with idx := st.idx + 1 }
@@ -1320,8 +968,33 @@ private def tsParseProgram (src : String) : Except Diag RawProgram := do
       fns := fns ++ [f]
       st := st2
     else
-      err t.span Code.badSyntax s!"expected function, export function, or extern declaration, got '{tsTokText t.tok}'"
-  pure { name := modName, fns := fns, externs := exts, span := modSpan }
+      err t.span Code.badSyntax s!"expected function, struct, enum, export function, or extern declaration, got '{tsTokText t.tok}'"
+  pure { name := modName, imports := imports, structs := structs, enums := enums, fns := fns, externs := exts, span := modSpan }
+
+private def mergeRawProgram (acc : RawProgram) (dep : RawProgram) : Except Diag RawProgram := do
+  let names := (acc.structs.map (fun s => (s.name, s.span))) ++
+    (acc.enums.map (fun e => (e.name, e.span))) ++
+    (acc.fns.map (fun f => (f.name, f.span))) ++
+    (acc.externs.map (fun e => (e.name, e.span)))
+  let depDecls := (dep.structs.map (fun s => (s.name, s.span))) ++
+    (dep.enums.map (fun e => (e.name, e.span))) ++
+    ((dep.fns.filter (fun f => f.name != "main")).map (fun f => (f.name, f.span))) ++
+    (dep.externs.map (fun e => (e.name, e.span)))
+  for (n, sp) in depDecls do
+    if names.any (fun kv => kv.1 == n) then
+      err sp Code.duplicateName s!"duplicate declaration '{n}' across imported modules"
+    else
+      pure ()
+  pure { name := acc.name, imports := [], structs := acc.structs ++ dep.structs, enums := acc.enums ++ dep.enums, fns := acc.fns ++ dep.fns.filter (fun f => f.name != "main"), externs := acc.externs ++ dep.externs, span := acc.span }
+
+/-- Parse an entry module together with its already-loaded import sources (in order). -/
+def parseProgramWithDeps (src : String) (deps : List String) : Except Diag RawProgram := do
+  let entry ← tsParseProgram src
+  let mut acc := entry
+  for d in deps do
+    let p ← tsParseProgram d
+    acc ← mergeRawProgram acc p
+  pure acc
 
 def parseProgram (src : String) : Except Diag RawProgram := do
   tsParseProgram src

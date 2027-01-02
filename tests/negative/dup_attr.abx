@@ -1,5 +1,3 @@
-<module name="m">
-  <fn name="main" name="other">
-    <var name="x"><int>1</int></var>
-  </fn>
-</module>
+module m;
+function f(x: i32, x: i32): void { }
+function main(): void { }

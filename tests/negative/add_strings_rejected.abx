@@ -1,5 +1,5 @@
-<module name="m">
-  <fn name="main">
-    <print><add><string>a</string><string>b</string></add></print>
-  </fn>
-</module>
+module m;
+
+function main(): void {
+  print(("a" + "b"));
+}

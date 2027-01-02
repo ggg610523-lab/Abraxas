@@ -1,12 +1,13 @@
-# while with literal true lowers to loop { ... } (rustc while_true clean)
-<module name="loop_inf">
-  <fn name="main">
-    <var name="n"><int>0</int></var>
-    <while>
-      <bool>true</bool>
-      <set name="n"><add><var name="n"/><int>2</int></add></set>
-      <if><ge><var name="n"/><int>10</int></ge><break/></if>
-    </while>
-    <print><var name="n"/></print>
-  </fn>
-</module>
+// while with literal true lowers to loop { ... } (rustc while_true clean)
+module loop_inf;
+
+function main(): void {
+  let n = 0;
+  while (true) {
+    n = n + 2;
+    if (n >= 10) {
+      break;
+    }
+  }
+  print(n);
+}
